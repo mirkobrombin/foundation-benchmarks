@@ -1,0 +1,161 @@
+{
+  "title": "Forge and LLVM on the same 13 programs",
+  "about": "Foundation has two backends that make machine code: LLVM, the default, and Forge, its own. This compares how fast the programs run when each of them builds the same source. The folder compile compares how much work Forge and Clang need to build them.",
+  "author": "mirkobrombin",
+  "clock": "process",
+  "threads": 1,
+  "rounds": 5,
+  "note": "The same Foundation source in both, with bounds and overflow checks on. LLVM 21 at -O2.",
+  "cases": [
+    {
+      "name": "slicer",
+      "note": "840,200 triangles in 750 layers",
+      "args": [
+        "slicer",
+        "{data}/statue.stl",
+        "200",
+        "1"
+      ]
+    },
+    {
+      "name": "lists",
+      "note": "fill and free 4 GB",
+      "args": [
+        "lists"
+      ]
+    },
+    {
+      "name": "floyd",
+      "note": "shortest paths, 700 nodes",
+      "args": [
+        "floyd"
+      ]
+    },
+    {
+      "name": "trees",
+      "note": "build and free trees",
+      "args": [
+        "trees"
+      ]
+    },
+    {
+      "name": "mandelbrot",
+      "note": "1200 x 1200 pixels",
+      "args": [
+        "mandelbrot"
+      ]
+    },
+    {
+      "name": "vecsum",
+      "note": "500M reads",
+      "args": [
+        "vecsum"
+      ]
+    },
+    {
+      "name": "sha256",
+      "note": "hash of 32 MB",
+      "args": [
+        "sha256"
+      ]
+    },
+    {
+      "name": "collatz",
+      "note": "steps up to 1M",
+      "args": [
+        "collatz"
+      ]
+    },
+    {
+      "name": "sieve",
+      "note": "primes up to 50M",
+      "args": [
+        "sieve"
+      ]
+    },
+    {
+      "name": "quicksort",
+      "note": "2M numbers",
+      "args": [
+        "quicksort"
+      ]
+    },
+    {
+      "name": "lru cache",
+      "note": "5M reads, map and list",
+      "args": [
+        "lru-cache"
+      ]
+    },
+    {
+      "name": "n-queens",
+      "note": "board of 13",
+      "args": [
+        "n-queens"
+      ]
+    },
+    {
+      "name": "loop",
+      "note": "50M steps",
+      "args": [
+        "loop"
+      ]
+    }
+  ],
+  "data": [
+    {
+      "file": "statue.stl",
+      "url": "https://github.com/mirkobrombin/foundation-benchmarks/releases/download/data/statue.stl",
+      "sha256": "a5b53f013964f1992bed7ee43bc41e94f9f606a27b6ac0c3ebc5cdfdfe2bf62f",
+      "source": "Su Laegildah by Ben Dansie, CC0, https://www.printables.com/model/57506-su-laegildah"
+    }
+  ],
+  "languages": {
+    "forge": {
+      "name": "Forge",
+      "version": "1.7.7",
+      "color": "#ff5793",
+      "source": "written for this repository",
+      "show": [
+        "foundationc",
+        "--version"
+      ],
+      "build": [
+        [
+          "sh",
+          "-c",
+          "for p in *.fn; do foundationc build \"$p\" --backend forge -o \"{out}/forge-${p%.fn}\" || exit 1; done"
+        ]
+      ],
+      "run": [
+        "sh",
+        "-c",
+        "case $0 in slicer) \"{out}/forge-slicer\" \"$@\" | cut -d\" \" -f2- ;; *) exec \"{out}/forge-$0\" ;; esac"
+      ]
+    },
+    "llvm": {
+      "name": "LLVM",
+      "version": "1.7.7",
+      "color": "#79747e",
+      "source": "written for this repository",
+      "show": [
+        "foundationc",
+        "--version"
+      ],
+      "build": [
+        [
+          "sh",
+          "-c",
+          "for p in *.fn; do foundationc build \"$p\" --backend llvm -o \"{out}/llvm-${p%.fn}\" || exit 1; done"
+        ]
+      ],
+      "run": [
+        "sh",
+        "-c",
+        "case $0 in slicer) \"{out}/llvm-slicer\" \"$@\" | cut -d\" \" -f2- ;; *) exec \"{out}/llvm-$0\" ;; esac"
+      ]
+    }
+  },
+  "ci": "none",
+  "reason": "Foundation 1.7.7 is not released yet. CI will run this as soon as it can download it."
+}

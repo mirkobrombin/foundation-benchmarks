@@ -1,0 +1,203 @@
+{
+ "versions": {
+  "foundation": "foundationc 1.7.7",
+  "clang": "Ubuntu clang version 21.1.8 (6ubuntu1)"
+ },
+ "start-up of Clang, taken away": {
+  "-O0": 35252078,
+  "-O2": 38492508
+ },
+ "instructions": {
+  "collatz": {
+   "forge": 3497744,
+   "clang-O0": 12085449,
+   "clang-O2": 68242294
+  },
+  "floyd": {
+   "forge": 24173033,
+   "clang-O0": 56935932,
+   "clang-O2": 226981212
+  },
+  "lists": {
+   "forge": 11868111,
+   "clang-O0": 49014589,
+   "clang-O2": 197982032
+  },
+  "loop": {
+   "forge": 2401974,
+   "clang-O0": 7764457,
+   "clang-O2": 66549780
+  },
+  "lru-cache": {
+   "forge": 113023128,
+   "clang-O0": 218708803,
+   "clang-O2": 1015812273
+  },
+  "mandelbrot": {
+   "forge": 6528000,
+   "clang-O0": 9656716,
+   "clang-O2": 57369846
+  },
+  "n-queens": {
+   "forge": 5533690,
+   "clang-O0": 11387477,
+   "clang-O2": 46802737
+  },
+  "quicksort": {
+   "forge": 19014505,
+   "clang-O0": 61565081,
+   "clang-O2": 241614431
+  },
+  "sha256": {
+   "forge": 154215424,
+   "clang-O0": 402156876,
+   "clang-O2": 1692476033
+  },
+  "sieve": {
+   "forge": 9614597,
+   "clang-O0": 39097646,
+   "clang-O2": 157170685
+  },
+  "slicer": {
+   "forge": 252397622,
+   "clang-O0": 411668551,
+   "clang-O2": 1532258975
+  },
+  "trees": {
+   "forge": 13675265,
+   "clang-O0": 30723976,
+   "clang-O2": 126346915
+  },
+  "vecsum": {
+   "forge": 11103798,
+   "clang-O0": 45259526,
+   "clang-O2": 151453665
+  }
+ },
+ "together": {
+  "forge": 627046891,
+  "clang-O0": 1356025079,
+  "clang-O2": 5581060878
+ },
+ "memory in KB": {
+  "collatz": {
+   "forge": 17516,
+   "clang-O0": 83172,
+   "clang-O2": 87384
+  },
+  "floyd": {
+   "forge": 18104,
+   "clang-O0": 84188,
+   "clang-O2": 87568
+  },
+  "lists": {
+   "forge": 18124,
+   "clang-O0": 84100,
+   "clang-O2": 88012
+  },
+  "loop": {
+   "forge": 17588,
+   "clang-O0": 82444,
+   "clang-O2": 86368
+  },
+  "lru-cache": {
+   "forge": 21724,
+   "clang-O0": 85436,
+   "clang-O2": 91936
+  },
+  "mandelbrot": {
+   "forge": 17692,
+   "clang-O0": 82752,
+   "clang-O2": 87356
+  },
+  "n-queens": {
+   "forge": 17716,
+   "clang-O0": 82736,
+   "clang-O2": 87084
+  },
+  "quicksort": {
+   "forge": 18124,
+   "clang-O0": 83732,
+   "clang-O2": 87780
+  },
+  "sha256": {
+   "forge": 20100,
+   "clang-O0": 89384,
+   "clang-O2": 94364
+  },
+  "sieve": {
+   "forge": 18036,
+   "clang-O0": 83768,
+   "clang-O2": 88944
+  },
+  "slicer": {
+   "forge": 26592,
+   "clang-O0": 86968,
+   "clang-O2": 93560
+  },
+  "trees": {
+   "forge": 18180,
+   "clang-O0": 82816,
+   "clang-O2": 87240
+  },
+  "vecsum": {
+   "forge": 18004,
+   "clang-O0": 83988,
+   "clang-O2": 87712
+  }
+ },
+ "instructions of the programs": {
+  "collatz": {
+   "forge": 1586383171,
+   "llvm": 1851197717
+  },
+  "floyd": {
+   "forge": 2258973841,
+   "llvm": 2253140736
+  },
+  "lists": {
+   "forge": 8645136965,
+   "llvm": 7138215982
+  },
+  "loop": {
+   "forge": 4857284,
+   "llvm": 1365353
+  },
+  "lru-cache": {
+   "forge": 651711254,
+   "llvm": 653351252
+  },
+  "mandelbrot": {
+   "forge": 1937725325,
+   "llvm": 1523490431
+  },
+  "n-queens": {
+   "forge": 193871606,
+   "llvm": 322458370
+  },
+  "quicksort": {
+   "forge": 542267773,
+   "llvm": 642661449
+  },
+  "sha256": {
+   "forge": 3215679765,
+   "llvm": 2601150209
+  },
+  "sieve": {
+   "forge": 927320223,
+   "llvm": 996522577
+  },
+  "slicer": {
+   "forge": 886071621,
+   "llvm": 1519167193
+  },
+  "trees": {
+   "forge": 2658729842,
+   "llvm": 7963591460
+  },
+  "vecsum": {
+   "forge": 660769075,
+   "llvm": 650862493
+  }
+ }
+}
