@@ -1,0 +1,102 @@
+{
+  "title": "Reading DNS messages",
+  "about": "Reads DNS answers that the program makes first, with a fixed generator: names that point back to earlier ones, and records of type A, AAAA, MX and TXT. Every 64th message is cut short and has to be refused. Only the reading is timed. All versions check every index and stop when a whole number overflows. C has no such checks of its own: its source tests every index, and Clang traps on overflow.",
+  "author": "pietrodicaprio",
+  "clock": "program",
+  "threads": 1,
+  "rounds": 9,
+  "cases": [
+    {
+      "name": "short answers",
+      "note": "300,000 with 1 record",
+      "args": [
+        "300000",
+        "1"
+      ]
+    },
+    {
+      "name": "long answers",
+      "note": "60,000 with 16 records",
+      "args": [
+        "60000",
+        "16"
+      ]
+    }
+  ],
+  "note": "Bounds and overflow checks on in every language.",
+  "languages": {
+    "foundation": {
+      "name": "Foundation",
+      "version": "1.7.8",
+      "source": "written for this repository",
+      "show": [
+        "foundationc",
+        "--version"
+      ],
+      "build": [
+        [
+          "foundationc",
+          "build",
+          "main.fn",
+          "--backend",
+          "forge",
+          "-o",
+          "{out}/foundation"
+        ]
+      ],
+      "run": [
+        "{out}/foundation"
+      ]
+    },
+    "rust": {
+      "name": "Rust",
+      "version": "1.99.1",
+      "source": "written for this repository",
+      "show": [
+        "rustc",
+        "--version"
+      ],
+      "build": [
+        [
+          "rustc",
+          "--edition",
+          "2021",
+          "-C",
+          "opt-level=3",
+          "-C",
+          "overflow-checks=on",
+          "main.rs",
+          "-o",
+          "{out}/rust"
+        ]
+      ],
+      "run": [
+        "{out}/rust"
+      ]
+    },
+    "c": {
+      "name": "C",
+      "version": "clang",
+      "source": "written for this repository",
+      "show": [
+        "clang",
+        "--version"
+      ],
+      "build": [
+        [
+          "clang",
+          "-O3",
+          "-fsanitize=signed-integer-overflow,unsigned-integer-overflow",
+          "-fsanitize-trap=all",
+          "main.c",
+          "-o",
+          "{out}/c"
+        ]
+      ],
+      "run": [
+        "{out}/c"
+      ]
+    }
+  },
+  "ci": "run"
+}

@@ -1,0 +1,251 @@
+package main
+
+import std.array
+import std.format
+import std.parse
+import std.time
+
+struct Name {
+    next usize
+    hash u64
+}
+
+struct Tally {
+    messages u64
+    refused u64
+    records u64
+    texts u64
+    check u64
+}
+
+struct Dice {
+    state u64
+
+    fn roll(&self, sides u64) u64 {
+        self.state = self.state * 48271 % 2147483647
+        self.state % sides
+    }
+}
+
+fn byte(value u64) u8 {
+    const same = u8.From(value) else { panic("a byte that is too large") }
+    same
+}
+
+fn push(&out array.Array<u8>, value u64, size u64) void {
+    var left = size
+    while left > 0 {
+        left -= 1
+        out.Push(byte(value >> (left * 8) & 255))
+    }
+}
+
+fn pushLabel(&out array.Array<u8>, &dice Dice) void {
+    var left = dice.roll(10) + 3
+    push(&out, left, 1)
+    while left > 0 {
+        const first u64 = if dice.roll(8) == 0 { 65 } else { 97 }
+        push(&out, first + dice.roll(26), 1)
+        left -= 1
+    }
+}
+
+// A record starts with the name of the question, or with a label in front of it.
+fn pushRecord(&out array.Array<u8>, &dice Dice) void {
+    if dice.roll(3) == 0 { pushLabel(&out, &dice) }
+    push(&out, 49164, 2)
+    const kind = dice.roll(4)
+    if kind == 0 { push(&out, 1, 2) }
+    if kind == 1 { push(&out, 28, 2) }
+    if kind == 2 { push(&out, 15, 2) }
+    if kind == 3 { push(&out, 16, 2) }
+    push(&out, 1, 2)
+    push(&out, dice.roll(86400), 4)
+    if kind == 0 {
+        push(&out, 4, 2)
+        push(&out, dice.roll(1000000000), 4)
+    }
+    if kind == 1 {
+        push(&out, 16, 2)
+        var words = 0
+        while words < 4 {
+            push(&out, dice.roll(1000000000), 4)
+            words += 1
+        }
+    }
+    if kind == 2 {
+        push(&out, 4, 2)
+        push(&out, dice.roll(100), 2)
+        push(&out, 49164, 2)
+    }
+    if kind == 3 {
+        var left = dice.roll(40) + 5
+        push(&out, left + 1, 2)
+        push(&out, left, 1)
+        while left > 0 {
+            push(&out, 32 + dice.roll(90), 1)
+            left -= 1
+        }
+    }
+}
+
+fn pushMessage(&out array.Array<u8>, &dice Dice, records u64) void {
+    push(&out, dice.roll(65536), 2)
+    push(&out, 33152, 2)
+    push(&out, 1, 2)
+    push(&out, records, 2)
+    push(&out, 0, 4)
+    pushLabel(&out, &dice)
+    pushLabel(&out, &dice)
+    pushLabel(&out, &dice)
+    push(&out, 0, 1)
+    push(&out, 1, 2)
+    push(&out, 1, 2)
+    var left = records
+    while left > 0 {
+        pushRecord(&out, &dice)
+        left -= 1
+    }
+}
+
+fn short(data [u8], at usize) u64 {
+    u64.From(data[at]) << 8 | u64.From(data[at + 1])
+}
+
+fn long(data [u8], at usize) u64 {
+    short(data, at) << 16 | short(data, at + 2)
+}
+
+fn mix(hash u64, value u64) u64 {
+    (hash ^ value) * 16777619 & 4294967295
+}
+
+// Letters count as small ones. A name can end with the place of an earlier one.
+fn readName(data [u8], start usize) Option<Name> {
+    var at = start
+    var next usize = 0
+    var hash u64 = 2166136261
+    while true {
+        if at >= len(data) return .None
+        const size = usize.From(data[at])
+        if size >= 192 {
+            if at + 2 > len(data) return .None
+            const target = (size - 192) * 256 + usize.From(data[at + 1])
+            if target >= at return .None
+            if next == 0 { next = at + 2 }
+            at = target
+            continue
+        }
+        if size > 63 return .None
+        at += 1
+        if size == 0 break
+        if at + size > len(data) return .None
+        const end = at + size
+        while at < end {
+            const letter = u64.From(data[at])
+            const small = if letter >= 65 && letter <= 90 { letter + 32 } else { letter }
+            hash = mix(hash, small)
+            at += 1
+        }
+        hash = mix(hash, 46)
+    }
+    .Some(Name { next = if next == 0 { at } else { next } hash = hash })
+}
+
+fn note(&tally Tally, value u64) void {
+    tally.check = tally.check * 31 + value & 281474976710655
+}
+
+fn readRecord(data [u8], start usize, &tally Tally) Option<usize> {
+    const name = readName(data, start) else { return .None }
+    const at = name.next
+    if at + 10 > len(data) return .None
+    const kind = short(data, at)
+    const life = long(data, at + 4)
+    const size = usize.From(short(data, at + 8))
+    const body = at + 10
+    const end = body + size
+    if end > len(data) return .None
+    note(&tally, name.hash + life)
+    if kind == 1 {
+        if size != 4 return .None
+        note(&tally, long(data, body))
+    }
+    if kind == 28 {
+        if size != 16 return .None
+        note(&tally, long(data, body) + long(data, body + 4))
+        note(&tally, long(data, body + 8) + long(data, body + 12))
+    }
+    if kind == 15 {
+        if size < 3 return .None
+        const host = readName(data, body + 2) else { return .None }
+        note(&tally, host.hash + short(data, body))
+    }
+    if kind == 16 {
+        var part = body
+        while part < end {
+            const length = usize.From(data[part])
+            part += 1 + length
+            tally.texts += u64.From(length)
+        }
+        if part != end return .None
+    }
+    tally.records += 1
+    .Some(end)
+}
+
+fn readMessage(data [u8], &tally Tally) bool {
+    if len(data) < 12 return false
+    const flags = short(data, 2)
+    if flags >> 15 != 1 return false
+    var questions = short(data, 4)
+    var records = short(data, 6)
+    note(&tally, short(data, 0))
+    var at usize = 12
+    while questions > 0 {
+        const name = readName(data, at) else { return false }
+        at = name.next + 4
+        if at > len(data) return false
+        note(&tally, name.hash)
+        questions -= 1
+    }
+    while records > 0 {
+        const next = readRecord(data, at, &tally) else { return false }
+        at = next
+        records -= 1
+    }
+    true
+}
+
+fn show(value u64) String { format.U64(value) }
+
+fn main(args [String]) i32 {
+    const count = parse.U64(args[0]) else { return 2 }
+    const records = parse.U64(args[1]) else { return 2 }
+    var dice = Dice { state = 2026 }
+    var data = array.New<u8>()
+    var ends = array.New<usize>()
+    var made u64 = 0
+    while made < count {
+        const start = data.Len()
+        pushMessage(&data, &dice, records)
+        // Some messages arrive without their end.
+        if made % 64 == 63 { data.Truncate(start + (data.Len() - start) * 3 / 4) }
+        ends.Push(data.Len())
+        made += 1
+    }
+    var tally = Tally { messages = 0 refused = 0 records = 0 texts = 0 check = 7 }
+    const begin = time.MonotonicNow().Nanoseconds()
+    var start usize = 0
+    var i usize = 0
+    while i < len(ends) {
+        const end = ends[i]
+        if readMessage(data[start..end], &tally) { tally.messages += 1 } else { tally.refused += 1 }
+        start = end
+        i += 1
+    }
+    const spent = time.MonotonicNow().Nanoseconds() - begin
+    const counts = show(tally.messages) + " " + show(tally.refused) + " " + show(tally.records)
+    print(show(spent) + " " + counts + " " + show(tally.texts) + " " + show(tally.check))
+    0
+}
