@@ -1,0 +1,48 @@
+{
+  "title": "3D printing slicer",
+  "about": "Cuts a statue of 840,200 triangles into the closed outlines that a 3D printer follows, layer by layer. The time starts when the file is already in memory. Bounds and overflow checks are on in all three.",
+  "author": "mirkobrombin",
+  "clock": "program",
+  "threads": 1,
+  "rounds": 9,
+  "cases": [
+    { "name": "750 layers", "args": ["{data}/statue.stl", "200", "1"] },
+    { "name": "3,000 layers", "args": ["{data}/statue.stl", "50", "1"] }
+  ],
+  "data": [
+    {
+      "file": "statue.stl",
+      "url": "https://github.com/mirkobrombin/foundation-benchmarks/releases/download/data/statue.stl",
+      "sha256": "a5b53f013964f1992bed7ee43bc41e94f9f606a27b6ac0c3ebc5cdfdfe2bf62f",
+      "source": "Su Laegildah by Ben Dansie, CC0, https://www.printables.com/model/57506-su-laegildah"
+    }
+  ],
+  "languages": {
+    "foundation": {
+      "name": "Foundation",
+      "version": "1.7.6",
+      "source": "written for this repository",
+      "show": ["foundationc", "--version"],
+      "build": [["foundationc", "build", "main.fn", "--backend", "forge", "-o", "{out}/foundation"]],
+      "run": ["{out}/foundation"]
+    },
+    "blood": {
+      "name": "Blood",
+      "version": "0.0.25",
+      "source": "written for this repository",
+      "show": ["blood", "--version"],
+      "build": [["env", "BLOOD_CPU=generic", "blood", "build", "-o", "{out}/blood"]],
+      "run": ["{out}/blood"]
+    },
+    "rust": {
+      "name": "Rust",
+      "version": "1.99.1",
+      "source": "written for this repository",
+      "show": ["rustc", "--version"],
+      "build": [["rustc", "--edition", "2021", "-C", "opt-level=3", "-C", "overflow-checks=on", "main.rs", "-o", "{out}/rust"]],
+      "run": ["{out}/rust"]
+    }
+  },
+  "ci": "none",
+  "reason": "Foundation 1.7.6 is not released yet. CI will run this as soon as it can download it."
+}

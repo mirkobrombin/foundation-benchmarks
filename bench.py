@@ -157,12 +157,22 @@ def build(directory, b, env):
     return fill, versions
 
 
-def measure(directory, rounds):
+def fastest_core():
+    """A processor can mix fast and slow cores: take one of the fast ones."""
+    def speed(core):
+        try:
+            return int(open(f"/sys/devices/system/cpu/cpu{core}/cpufreq/cpuinfo_max_freq").read())
+        except (OSError, ValueError):
+            return 0
+    return max(sorted(os.sched_getaffinity(0), reverse=True), key=speed)
+
+
+def measure(directory, rounds, core):
     b = load(directory / "bench.json")
     env = tool_environment(b)
     fill, versions = build(directory, b, env)
     if b.get("threads", 1) == 1 and hasattr(os, "sched_setaffinity"):
-        os.sched_setaffinity(0, {max(os.sched_getaffinity(0))})
+        os.sched_setaffinity(0, {fastest_core() if core is None else core})
     rounds = rounds or b.get("rounds", 9)
     cases, order = {}, random.Random(1)
     for case in b["cases"]:
@@ -249,6 +259,7 @@ def main():
     r.add_argument("dir", type=pathlib.Path)
     r.add_argument("-o", "--output", type=pathlib.Path)
     r.add_argument("--rounds", type=int)
+    r.add_argument("--core", type=int, help="run on this core instead of the fastest one")
     c = s.add_parser("compare")
     c.add_argument("dir", type=pathlib.Path)
     c.add_argument("file", type=pathlib.Path)
@@ -269,7 +280,7 @@ def main():
         build(d, b, tool_environment(b))
     if a.do == "run":
         d = a.dir.resolve()
-        found = measure(d, a.rounds)
+        found = measure(d, a.rounds, a.core)
         file = a.output or d / "results" / "author.json"
         file.parent.mkdir(parents=True, exist_ok=True)
         file.write_text(json.dumps(found, indent=1) + "\n", encoding="utf-8")

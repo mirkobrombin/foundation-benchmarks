@@ -5,7 +5,9 @@ The code and the raw times behind the speed comparisons I post about [Foundation
 ## Benchmarks I posted
 
 <!-- published -->
-Nothing here yet.
+| Date | Benchmark | Languages | Checked |
+|---|---|---|---|
+| 2026-12-29 | [3D printing slicer](published/2026-12-29-slicer/) | Foundation, Blood, Rust | author only |
 <!-- end -->
 
 ## Benchmarks from other people
@@ -21,7 +23,7 @@ The **Checked** column of these tables says who has run the benchmark:
 - **built by CI, times by the author**: the code compiles on GitHub, the times come only from the author.
 - **author only**: nobody else has run it yet.
 
-GitHub's computers are shared, so times in CI move from run to run. Use them to compare languages with each other. The times in the pictures come from `results/author.json`.
+GitHub's computers are shared, so times in CI move from run to run. Use them to compare languages with each other. The times of the author are in `results/author.json`.
 
 ## Run one yourself
 

@@ -1,0 +1,302 @@
+package main
+
+import std.array
+import std.format
+import std.fs
+import std.parse
+import std.time
+
+extern c fn cutOff(value f64) f64 as trunc
+
+struct Point {
+    x i64
+    y i64
+    z i64
+}
+
+struct Segment {
+    ax i64
+    ay i64
+    bx i64
+    by i64
+}
+
+struct Report {
+    layers usize
+    segments usize
+    loops u64
+    open u64
+    area i64
+    check i64
+}
+
+fn number(data [u8], at usize) u32 {
+    if at + 4 > len(data) { panic("the file is too short") }
+    // SAFETY: bounds: the four bytes are inside data, and any bits are a valid u32.
+    unsafe { return *pointerCast<*u32>(addressOf(data[at])) }
+}
+
+fn real(data [u8], at usize) f64 {
+    if at + 4 > len(data) { panic("the file is too short") }
+    // SAFETY: bounds: the four bytes are inside data, and any bits are a valid f32.
+    unsafe { return f64.From(*pointerCast<*f32>(addressOf(data[at]))) }
+}
+
+// Micrometres, moved by a metre so that nothing is negative.
+fn place(data [u8], at usize) i64 {
+    const whole = i64.From(cutOff(real(data, at) * 1000.0 + 1000000.5)) else error {
+        discard error
+        panic("a place that is not a number")
+    }
+    whole
+}
+
+fn index(value i64) usize {
+    const place = usize.From(value) else { panic("a negative index") }
+    place
+}
+
+fn signed(value usize) i64 {
+    const same = i64.From(value) else { panic("a number too large") }
+    same
+}
+
+fn load(data [u8]) array.Array<Point> {
+    const count = usize.From(number(data, 80))
+    var points = array.Filled<Point>(count * 3, Point { x = 0 y = 0 z = 0 })
+    var low i64 = 9223372036854775807
+    var t usize = 0
+    while t < count {
+        var v usize = 0
+        while v < 3 {
+            const at = t * 50 + v * 12 + 96
+            const z = place(data, at + 8)
+            if z < low { low = z }
+            points[t * 3 + v] = Point { x = place(data, at) y = place(data, at + 4) z = z }
+            v += 1
+        }
+        t += 1
+    }
+    // Heights count half micrometres: points are even, planes are odd, so they never meet.
+    var i usize = 0
+    while i < len(points) {
+        points[i].z = (points[i].z - low) * 2
+        i += 1
+    }
+    points
+}
+
+fn firstPlane(z i64, start i64, step i64) usize {
+    if z <= start return 0
+    index((z - start + step - 1) / step)
+}
+
+struct Spot {
+    x i64
+    y i64
+}
+
+// Where the edge meets the plane. Both triangles of an edge ask in the same order, so they agree.
+fn cross(p Point, q Point, plane i64) Spot {
+    var a = p
+    var b = q
+    if p.z >= q.z {
+        a = q
+        b = p
+    }
+    const part = plane - a.z
+    const whole = b.z - a.z
+    Spot { x = a.x + (b.x - a.x) * part / whole y = a.y + (b.y - a.y) * part / whole }
+}
+
+fn edge(&into Segment, p Point, q Point, plane i64) void {
+    if p.z < plane && q.z > plane {
+        const at = cross(p, q, plane)
+        into.ax = at.x
+        into.ay = at.y
+    }
+    if p.z > plane && q.z < plane {
+        const at = cross(p, q, plane)
+        into.bx = at.x
+        into.by = at.y
+    }
+}
+
+fn cut(a Point, b Point, c Point, plane i64) Segment {
+    var line = Segment { ax = 0 ay = 0 bx = 0 by = 0 }
+    edge(&line, a, b, plane)
+    edge(&line, b, c, plane)
+    edge(&line, c, a, plane)
+    line
+}
+
+fn slot(x i64, y i64, mask usize) usize {
+    const h = index(x * 73856093 + y * 19349663)
+    (h ^ (h >> 17)) & mask
+}
+
+fn join(lines [Segment], from usize, n usize, &table [usize], &used [bool], &report Report) void {
+    var size usize = 16
+    while size < n * 2 { size *= 2 }
+    const mask = size - 1
+    var i usize = 0
+    while i < size {
+        table[i] = 0
+        i += 1
+    }
+    i = 0
+    while i < n {
+        used[i] = false
+        var at = slot(lines[from + i].ax, lines[from + i].ay, mask)
+        while table[at] != 0 { at = (at + 1) & mask }
+        table[at] = i + 1
+        i += 1
+    }
+    var first usize = 0
+    while first < n {
+        if !used[first] {
+            const sx = lines[from + first].ax
+            const sy = lines[from + first].ay
+            var current = first
+            var area i64 = 0
+            var count i64 = 0
+            while true {
+                const s = lines[from + current]
+                used[current] = true
+                area += s.ax * s.by - s.bx * s.ay
+                count += 1
+                if s.bx == sx && s.by == sy break
+                var at = slot(s.bx, s.by, mask)
+                var next usize = 0
+                while table[at] != 0 {
+                    const j = table[at] - 1
+                    if !used[j] && lines[from + j].ax == s.bx && lines[from + j].ay == s.by {
+                        next = j + 1
+                        break
+                    }
+                    at = (at + 1) & mask
+                }
+                if next == 0 {
+                    report.open += 1
+                    break
+                }
+                current = next - 1
+            }
+            report.loops += 1
+            report.area += area / 2
+            if area < 0 { area = 0 - area }
+            report.check = (report.check * 31 + area % 1000003 + count) % 2147483648
+        }
+        first += 1
+    }
+}
+
+fn low3(a i64, b i64, c i64) i64 {
+    const d = if a < b { a } else { b }
+    if d < c { d } else { c }
+}
+
+fn high3(a i64, b i64, c i64) i64 {
+    const d = if a > b { a } else { b }
+    if d > c { d } else { c }
+}
+
+fn slice(data [u8], height i64) Report {
+    const points = load(data)
+    const step = height * 2
+    const start = height + 1 - height % 2
+    var top i64 = 0
+    var i usize = 0
+    while i < len(points) {
+        if points[i].z > top { top = points[i].z }
+        i += 1
+    }
+    const layers = firstPlane(top, start, step)
+    var starts = array.Filled<usize>(layers + 1, 0)
+    const count = len(points) / 3
+    var t usize = 0
+    while t < count {
+        const a = points[t * 3].z
+        const b = points[t * 3 + 1].z
+        const c = points[t * 3 + 2].z
+        var k = firstPlane(low3(a, b, c), start, step)
+        const end = firstPlane(high3(a, b, c), start, step)
+        while k < end {
+            starts[k + 1] += 1
+            k += 1
+        }
+        t += 1
+    }
+    var most usize = 0
+    var layer usize = 0
+    while layer < layers {
+        if starts[layer + 1] > most { most = starts[layer + 1] }
+        starts[layer + 1] += starts[layer]
+        layer += 1
+    }
+    var lines = array.Filled<Segment>(starts[layers], Segment { ax = 0 ay = 0 bx = 0 by = 0 })
+    var fill = array.Filled<usize>(layers, 0)
+    t = 0
+    while t < count {
+        const a = points[t * 3]
+        const b = points[t * 3 + 1]
+        const c = points[t * 3 + 2]
+        var k = firstPlane(low3(a.z, b.z, c.z), start, step)
+        const end = firstPlane(high3(a.z, b.z, c.z), start, step)
+        var plane = start + signed(k) * step
+        while k < end {
+            lines[starts[k] + fill[k]] = cut(a, b, c, plane)
+            fill[k] += 1
+            plane += step
+            k += 1
+        }
+        t += 1
+    }
+    var report = Report { layers = layers segments = starts[layers] loops = 0 open = 0 area = 0 check = 7 }
+    var table = array.Filled<usize>(most * 4 + 16, 0)
+    var used = array.Filled<bool>(most, false)
+    layer = 0
+    while layer < layers {
+        join(lines, starts[layer], starts[layer + 1] - starts[layer], &table, &used, &report)
+        layer += 1
+    }
+    report
+}
+
+fn read(path String) array.Array<u8> {
+    const held = fs.ReadBytesSync(path, 1000000000) else error {
+        discard error
+        panic("the file does not open")
+    }
+    const size = held.Len() else error {
+        discard error
+        panic("the file has no length")
+    }
+    const room = usize.From(size)
+    var data = array.Filled<u8>(room, 0)
+    // SAFETY: bounds: data holds exactly size bytes.
+    unsafe {
+        held.CopyToRaw(addressOf(data[0]), size) else error {
+            discard error
+            panic("the bytes do not copy")
+        }
+    }
+    data
+}
+
+fn main(args [String]) i32 {
+    const data = read(args[0])
+    const height = parse.I64(args[1]) else { return 2 }
+    const rounds = parse.U64(args[2]) else { return 2 }
+    var round u64 = 0
+    while round < rounds {
+        const begin = time.MonotonicNow().Nanoseconds()
+        const r = slice(data, height)
+        const spent = time.MonotonicNow().Nanoseconds() - begin
+        const shape = format.U64(u64.From(r.layers)) + " " + format.U64(u64.From(r.segments)) + " " + format.U64(r.loops)
+        const rest = format.U64(r.open) + " " + format.I64(r.area) + " " + format.I64(r.check)
+        print(format.U64(spent) + " " + shape + " " + rest)
+        round += 1
+    }
+    0
+}

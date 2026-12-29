@@ -1,0 +1,195 @@
+namespace slice
+
+@derive(Copy)
+struct Point { x: i64, y: i64, z: i64 }
+
+@derive(Copy)
+struct Segment { ax: i64, ay: i64, bx: i64, by: i64 }
+
+@derive(Copy)
+struct Spot { x: i64, y: i64 }
+
+struct Report { layers: u64, segments: u64, loops: u64, open: u64, area: i64, check: i64 }
+
+// Micrometres, moved by a metre so that nothing is negative.
+fn place(data: [u8], at: u64) -> i64 {
+    (std.f32.from_bits(std.bytes.load_u32_le(data, at)).to_f64() * 1000.0 + 1000000.5).to_i64()
+}
+
+fn load(data: [u8]) -> Vec<Point> {
+    let count = std.bytes.load_u32_le(data, 80).to_u64()
+    let points = Vec.filled<Point>(count * 3, Point { x: 0, y: 0, z: 0 })
+    let low: i64 = 9223372036854775807
+    for t in 0..count {
+        for v in 0..3u64 {
+            let at = 96 + t * 50 + v * 12
+            let z = place(data, at + 8)
+            if z < low { low = z }
+            points[t * 3 + v] = Point { x: place(data, at), y: place(data, at + 4), z: z }
+        }
+    }
+    // Heights count half micrometres: points are even, planes are odd, so they never meet.
+    for i in 0..points.len() { points[i].z = (points[i].z - low) * 2 }
+    points
+}
+
+fn first_plane(z: i64, start: i64, step: i64) -> u64 {
+    if z <= start { 0 } else { ((z - start + step - 1) / step).to_u64() }
+}
+
+// Where the edge meets the plane. Both triangles of an edge ask in the same order, so they agree.
+fn cross(p: Point, q: Point, plane: i64) -> Spot {
+    let a = if p.z < q.z { p } else { q }
+    let b = if p.z < q.z { q } else { p }
+    let part = plane - a.z
+    let whole = b.z - a.z
+    Spot { x: a.x + (b.x - a.x) * part / whole, y: a.y + (b.y - a.y) * part / whole }
+}
+
+fn edge(mut line: Segment, p: Point, q: Point, plane: i64) {
+    if p.z < plane && q.z > plane {
+        let at = cross(p, q, plane)
+        line.ax = at.x
+        line.ay = at.y
+    }
+    if p.z > plane && q.z < plane {
+        let at = cross(p, q, plane)
+        line.bx = at.x
+        line.by = at.y
+    }
+}
+
+fn cut(a: Point, b: Point, c: Point, plane: i64) -> Segment {
+    let line = Segment { ax: 0, ay: 0, bx: 0, by: 0 }
+    edge(mut line, a, b, plane)
+    edge(mut line, b, c, plane)
+    edge(mut line, c, a, plane)
+    line
+}
+
+fn slot(x: i64, y: i64, mask: u64) -> u64 {
+    let h = (x * 73856093 + y * 19349663).to_u64()
+    (h ^ (h >> 17)) & mask
+}
+
+fn join(lines: [Segment], mut table: [u64], mut used: [bool], mut report: Report) {
+    let n = lines.len()
+    let size: u64 = 16
+    while size < n * 2 { size *= 2 }
+    let mask = size - 1
+    for i in 0..size { table[i] = 0 }
+    for i in 0..n {
+        used[i] = false
+        let at = slot(lines[i].ax, lines[i].ay, mask)
+        while table[at] != 0 { at = (at + 1) & mask }
+        table[at] = i + 1
+    }
+    for first in 0..n {
+        if used[first] { continue }
+        let sx = lines[first].ax
+        let sy = lines[first].ay
+        let current = first
+        let area: i64 = 0
+        let count: i64 = 0
+        while true {
+            let s = lines[current]
+            used[current] = true
+            area += s.ax * s.by - s.bx * s.ay
+            count += 1
+            if s.bx == sx && s.by == sy { break }
+            let at = slot(s.bx, s.by, mask)
+            let next: u64 = 0
+            while table[at] != 0 {
+                let i = table[at] - 1
+                if !used[i] && lines[i].ax == s.bx && lines[i].ay == s.by {
+                    next = i + 1
+                    break
+                }
+                at = (at + 1) & mask
+            }
+            if next == 0 {
+                report.open += 1
+                break
+            }
+            current = next - 1
+        }
+        report.loops += 1
+        report.area += area / 2
+        if area < 0 { area = 0 - area }
+        report.check = (report.check * 31 + area % 1000003 + count) % 2147483648
+    }
+}
+
+fn low3(a: i64, b: i64, c: i64) -> i64 {
+    let d = if a < b { a } else { b }
+    if d < c { d } else { c }
+}
+
+fn high3(a: i64, b: i64, c: i64) -> i64 {
+    let d = if a > b { a } else { b }
+    if d > c { d } else { c }
+}
+
+fn slice(data: [u8], height: i64) -> Report {
+    let points = load(data)
+    let step = height * 2
+    let start = height + 1 - height % 2
+    let top: i64 = 0
+    for i in 0..points.len() { if points[i].z > top { top = points[i].z } }
+    let layers = first_plane(top, start, step)
+    let starts = Vec.filled<u64>(layers + 1, 0)
+    let count = points.len() / 3
+    for t in 0..count {
+        let a = points[t * 3].z
+        let b = points[t * 3 + 1].z
+        let c = points[t * 3 + 2].z
+        let k = first_plane(low3(a, b, c), start, step)
+        let end = first_plane(high3(a, b, c), start, step)
+        while k < end {
+            starts[k + 1] += 1
+            k += 1
+        }
+    }
+    let most: u64 = 0
+    for k in 0..layers {
+        if starts[k + 1] > most { most = starts[k + 1] }
+        starts[k + 1] += starts[k]
+    }
+    let lines = Vec.filled<Segment>(starts[layers], Segment { ax: 0, ay: 0, bx: 0, by: 0 })
+    let fill = Vec.filled<u64>(layers, 0)
+    for t in 0..count {
+        let a = points[t * 3]
+        let b = points[t * 3 + 1]
+        let c = points[t * 3 + 2]
+        let k = first_plane(low3(a.z, b.z, c.z), start, step)
+        let end = first_plane(high3(a.z, b.z, c.z), start, step)
+        let plane = start + k.to_i64() * step
+        while k < end {
+            lines[starts[k] + fill[k]] = cut(a, b, c, plane)
+            fill[k] += 1
+            plane += step
+            k += 1
+        }
+    }
+    let report = Report { layers: layers, segments: starts[layers], loops: 0, open: 0, area: 0, check: 7 }
+    let table = Vec.filled<u64>(most * 4 + 16, 0)
+    let used = Vec.filled<bool>(most, false)
+    for k in 0..layers { join(lines[starts[k]..starts[k + 1]], mut table, mut used, mut report) }
+    report
+}
+
+pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Fs, std.sys.Clock } {
+    try {
+        let args = std.os.args()
+        let data = std.sys.Fs.read(args[0])?
+        let height = std.num.parse_i64(args[1])?
+        let rounds = std.num.parse_u64(args[2])?
+        for _ in 0..rounds {
+            let begin = std.sys.Clock.now()
+            let r = slice(data, height)
+            let spent = std.sys.Clock.now() - begin
+            std.sys.Stdio.write_out("$spent ${r.layers} ${r.segments} ${r.loops} ${r.open} ${r.area} ${r.check}\n")?
+        }
+        0
+    } catch { _ => 2 }
+}
