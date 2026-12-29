@@ -59,6 +59,6 @@ Your times are then accepted, but the table says that they come only from you. A
 | `note` | One sentence for the bottom of the chart. |
 | `image` | A picture for the side of the chart: `file` in your folder, better with a transparent background, and `credit` with its author and license. |
 | `data` | Files to download: `file`, `url`, `sha256`, `source`. |
-| `languages` | For each one: `code` when the program is in another repository, `name`, `version`, `source`, `build`, `run`, and `show`, the command that prints the compiler version. `color`, like `#5b8def`, changes the color in the chart. |
+| `languages` | For each one: `code` when the program is in another repository, `name`, `version`, `source`, `build`, `run`, and `show`, the command that prints the compiler version. `bench.py` stops when that is not `version`. If the version is not released yet, add `commit`, the full Git commit, and `tools/LANGUAGE.sh` builds the compiler from its source. `color`, like `#5b8def`, changes the color in the chart. |
 
-`{out}` is the folder for the built programs and `{data}` the one for the downloaded files. To use a compiler that GitHub's computers do not have, add `tools/LANGUAGE.sh`. It gets a version and a folder, installs the compiler there and writes a file named `env` with the variables to set.
+`{out}` is the folder for the built programs and `{data}` the one for the downloaded files. To use a compiler that GitHub's computers do not have, add `tools/LANGUAGE.sh`. It gets a version, a folder and, when `bench.json` has one, a commit. It installs the compiler there and writes a file named `env` with the variables to set.

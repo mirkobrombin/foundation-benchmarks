@@ -23,6 +23,7 @@
     "foundation": {
       "name": "Foundation",
       "version": "1.7.6",
+      "commit": "558052310ab98b53813c1b0f0bdb599ca9995760",
       "source": "written for this repository",
       "show": ["foundationc", "--version"],
       "build": [["foundationc", "build", "main.fn", "--backend", "forge", "-o", "{out}/foundation"]],
@@ -45,6 +46,5 @@
       "run": ["{out}/rust"]
     }
   },
-  "ci": "none",
-  "reason": "Foundation 1.7.6 is not released yet. CI will run this as soon as it can download it."
+  "ci": "run"
 }

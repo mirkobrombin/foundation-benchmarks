@@ -6,7 +6,7 @@
   "system": "Linux x86_64"
  },
  "versions": {
-  "foundation": "foundationc 1.7.6",
+  "foundation": "foundationc 1.7.6, commit 55805231",
   "pace": "pace 0.4.0"
  },
  "cases": {

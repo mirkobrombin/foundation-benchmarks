@@ -53,6 +53,7 @@ def check(directory):
         missing = {"name", "version", "build", "run", "source"} - set(x)
         need(not missing, f"{key}: missing {sorted(missing)}")
         need(re.fullmatch("#[0-9a-fA-F]{6}", x.get("color", "#000000")), f"{key}: color must look like #5b8def")
+        need(re.fullmatch("[0-9a-f]{40}", x.get("commit", "0" * 40)), f"{key}: commit must be the 40 digits of a Git commit")
         here = (directory / key).is_dir() and any((directory / key).iterdir())
         if "code" in x:
             wrong.extend(f"{key}: {text}" for text in linked(x["code"]))
@@ -119,10 +120,15 @@ def results(b, r):
             raise ValueError(f"{field} is empty")
 
 
+def tool(key, x):
+    """The folder of a compiler. One built from source has the start of its commit in the name."""
+    return TOOLS / "-".join([key, x["version"]] + ([x["commit"][:8]] if "commit" in x else []))
+
+
 def tool_environment(b):
     env = dict(os.environ)
     for key, x in b["languages"].items():
-        file = TOOLS / f"{key}-{x['version']}" / "env"
+        file = tool(key, x) / "env"
         if file.exists():
             for line in file.read_text().splitlines():
                 k, v = line.split("=", 1)
@@ -133,14 +139,16 @@ def tool_environment(b):
 def install(directory):
     b = load(directory / "bench.json")
     for key, x in b["languages"].items():
-        script, target = ROOT / "tools" / f"{key}.sh", TOOLS / f"{key}-{x['version']}"
+        script, target = ROOT / "tools" / f"{key}.sh", tool(key, x)
         if (target / "env").exists():
             continue
         if not script.exists():
+            if "commit" in x:
+                sys.exit(f"{key}: a commit needs tools/{key}.sh to build it")
             print(f"{key}: no tools/{key}.sh, the compiler on this computer is used")
             continue
         target.mkdir(parents=True, exist_ok=True)
-        subprocess.run(["bash", str(script), x["version"], str(target)], check=True)
+        subprocess.run(["bash", str(script), x["version"], str(target), *([x["commit"]] if "commit" in x else [])], check=True)
 
 
 def data(b, folder):
@@ -220,7 +228,7 @@ def build(directory, b, env):
             shown = subprocess.run(x["show"], env=env, check=True, capture_output=True, text=True).stdout.strip().splitlines()[0]
             if x["version"] not in shown:
                 sys.exit(f"{key}: bench.json says {x['version']}, the compiler says {shown}")
-        versions[key] = shown
+        versions[key] = shown + (f", commit {x['commit'][:8]}" if "commit" in x else "")
     return fill, versions, folders
 
 

@@ -6,7 +6,7 @@
   "system": "Linux x86_64"
  },
  "versions": {
-  "foundation": "foundationc 1.7.6",
+  "foundation": "foundationc 1.7.6, commit 55805231",
   "blood": "blood 0.0.25 (store vintage #e480e909)",
   "rust": "rustc 1.99.1 (58cf8f9c3 2026-10-13)"
  },

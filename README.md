@@ -42,7 +42,7 @@ python3 bench.py tools template
 python3 bench.py run template -o mine.json
 ```
 
-Replace `template` with the folder of a benchmark from the tables above. The Rust versions need `rustup`, and the ones in [Blood](https://github.com/anomalyco/blood) need `clang`.
+Replace `template` with the folder of a benchmark from the tables above. The Rust versions need `rustup`, and the ones in [Blood](https://github.com/anomalyco/blood) need `clang`. When a benchmark names a `commit`, the compiler is built from source, which needs CMake, Ninja and a C++ compiler.
 
 ## Propose a benchmark
 
