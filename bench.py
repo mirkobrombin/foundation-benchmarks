@@ -7,7 +7,7 @@
   bench.py compare DIR FILE   compare new results with the ones of the author
   bench.py index              write the tables and the charts into the README files
 """
-import argparse, datetime, hashlib, json, os, pathlib, platform, random, re, statistics, subprocess, sys, time, urllib.request
+import argparse, datetime, hashlib, json, os, pathlib, platform, random, re, shutil, statistics, subprocess, sys, time, urllib.request
 
 ROOT = pathlib.Path(__file__).resolve().parent
 WORK = ROOT / ".work"
@@ -15,6 +15,8 @@ TOOLS = ROOT / ".tools"
 GROUPS = ("published", "community")
 NAME = re.compile(r"\d{4}-\d{2}-\d{2}-[a-z0-9]+(-[a-z0-9]+)*")
 CI = ("run", "build", "none")
+COMMIT = re.compile("[0-9a-f]{40}")
+REPOSITORY = re.compile(r"https://[A-Za-z0-9.-]+(/[A-Za-z0-9_~+][A-Za-z0-9._~+-]*)+")
 
 
 def benchmarks():
@@ -51,7 +53,12 @@ def check(directory):
         missing = {"name", "version", "build", "run", "source"} - set(x)
         need(not missing, f"{key}: missing {sorted(missing)}")
         need(re.fullmatch("#[0-9a-fA-F]{6}", x.get("color", "#000000")), f"{key}: color must look like #5b8def")
-        need((directory / key).is_dir() and any((directory / key).iterdir()), f"{key}: the folder with the code is missing")
+        here = (directory / key).is_dir() and any((directory / key).iterdir())
+        if "code" in x:
+            wrong.extend(f"{key}: {text}" for text in linked(x["code"]))
+            need(not here, f"{key}: the code is either in this folder or in the repository that code names, not in both")
+        else:
+            need(here, f"{key}: the folder with the code is missing, and code does not name a repository")
     if "image" in b:
         image = b["image"]
         need(isinstance(image, dict) and set(image) == {"file", "credit"}, "image needs a file and a credit")
@@ -74,6 +81,26 @@ def check(directory):
     return wrong
 
 
+def linked(code):
+    """Return the problems of a link to code in another repository."""
+    if not isinstance(code, dict) or not {"git", "commit"} <= set(code) <= {"git", "commit", "path"} or not all(isinstance(v, str) for v in code.values()):
+        return ["code needs git and commit, and can have a path"]
+    wrong = []
+    if not REPOSITORY.fullmatch(code["git"]):
+        wrong.append("code.git must be the https address of a public repository")
+    if not COMMIT.fullmatch(code["commit"]):
+        wrong.append("code.commit must be the 40 digits of a commit: a branch or a tag can move")
+    path = pathlib.PurePosixPath(code.get("path", "."))
+    if path.is_absolute() or ".." in path.parts or ".git" in path.parts:
+        wrong.append("code.path must be a folder inside the repository")
+    return wrong
+
+
+def links(b):
+    """The code of every language that lives in another repository."""
+    return {key: x["code"] for key, x in b["languages"].items() if "code" in x}
+
+
 def results(b, r):
     """Fail when a results file does not belong to this benchmark."""
     if set(r["cases"]) != {c["name"] for c in b["cases"]}:
@@ -85,6 +112,8 @@ def results(b, r):
             raise ValueError(f"{name}: fewer than 5 runs")
         if not re.fullmatch("[0-9a-f]{64}", case["output"]):
             raise ValueError(f"{name}: output must be a SHA-256")
+    if r.get("code", {}) != links(b):
+        raise ValueError("the linked commits differ from bench.json: run the benchmark again")
     for field in ("cpu", "system", "date", "versions"):
         if not r["machine" if field in ("cpu", "system") else field]:
             raise ValueError(f"{field} is empty")
@@ -136,6 +165,39 @@ def machine():
     return {"cpu": cpu, "cores": os.cpu_count(), "system": f"{platform.system()} {platform.machine()}"}
 
 
+def sources(directory, b):
+    """The folder with the code of every language. Linked code is downloaded at its exact commit."""
+    folders = {}
+    for key, x in b["languages"].items():
+        if "code" not in x:
+            folders[key] = directory / key
+            continue
+        wrong = linked(x["code"])
+        if wrong:
+            sys.exit(f"{key}: {wrong[0]}")
+        address, commit = x["code"]["git"], x["code"]["commit"]
+        folder = WORK / directory.name / "code" / key
+        shutil.rmtree(folder, ignore_errors=True)
+        folder.mkdir(parents=True)
+        print("download", address, commit, flush=True)
+
+        def git(*words, **options):
+            return subprocess.run(["git", "-C", str(folder), *words], env=dict(os.environ, GIT_TERMINAL_PROMPT="0"), stdin=subprocess.DEVNULL, **options)
+
+        git("init", "-q", check=True)
+        # Some servers only give branches and tags, so the second try looks for the commit in all of them.
+        if git("fetch", "-q", "--depth", "1", address, commit, stderr=subprocess.DEVNULL).returncode:
+            if git("fetch", "-q", address, "+refs/heads/*:refs/remotes/all/*", "+refs/tags/*:refs/tags/*").returncode:
+                sys.exit(f"{key}: cannot download {address}")
+        if git("checkout", "-q", "--detach", commit).returncode:
+            sys.exit(f"{key}: {address} has no commit {commit}")
+        found = (folder / x["code"].get("path", ".")).resolve()
+        if not found.is_dir() or not found.is_relative_to(folder.resolve()):
+            sys.exit(f"{key}: {address} has no folder {x['code']['path']} at that commit")
+        folders[key] = found
+    return folders
+
+
 def build(directory, b, env):
     out, stock = WORK / directory.name / "out", WORK / directory.name / "data"
     out.mkdir(parents=True, exist_ok=True)
@@ -148,18 +210,18 @@ def build(directory, b, env):
             words = [w.replace(a, z) for w in words]
         return words
 
-    versions = {}
+    versions, folders = {}, sources(directory, b)
     for key, x in b["languages"].items():
         for command in x["build"]:
             print(key, " ".join(command), flush=True)
-            subprocess.run(fill(command), cwd=directory / key, env=env, check=True, stdin=subprocess.DEVNULL)
+            subprocess.run(fill(command), cwd=folders[key], env=env, check=True, stdin=subprocess.DEVNULL)
         shown = x["version"]
         if "show" in x:
             shown = subprocess.run(x["show"], env=env, check=True, capture_output=True, text=True).stdout.strip().splitlines()[0]
             if x["version"] not in shown:
                 sys.exit(f"{key}: bench.json says {x['version']}, the compiler says {shown}")
         versions[key] = shown
-    return fill, versions
+    return fill, versions, folders
 
 
 def fastest_core():
@@ -175,7 +237,7 @@ def fastest_core():
 def measure(directory, rounds, core):
     b = load(directory / "bench.json")
     env = tool_environment(b)
-    fill, versions = build(directory, b, env)
+    fill, versions, folders = build(directory, b, env)
     if b.get("threads", 1) == 1 and hasattr(os, "sched_setaffinity"):
         os.sched_setaffinity(0, {fastest_core() if core is None else core})
     rounds = rounds or b.get("rounds", 9)
@@ -186,7 +248,7 @@ def measure(directory, rounds, core):
             for key in order.sample(list(ms), len(ms)):
                 command = fill(b["languages"][key]["run"] + case["args"])
                 start = time.perf_counter_ns()
-                done = subprocess.run(command, cwd=directory / key, env=env, capture_output=True, stdin=subprocess.DEVNULL)
+                done = subprocess.run(command, cwd=folders[key], env=env, capture_output=True, stdin=subprocess.DEVNULL)
                 spent = time.perf_counter_ns() - start
                 if done.returncode:
                     sys.exit(f"{key}, {case['name']}: exit code {done.returncode}\n{done.stderr.decode(errors='replace')[-2000:]}")
@@ -200,7 +262,8 @@ def measure(directory, rounds, core):
                 if turn:
                     ms[key].append(round(spent / 1e6, 3))
         cases[case["name"]] = {"output": hashlib.sha256(next(iter(seen))).hexdigest(), "ms": ms}
-    return {"date": datetime.date.today().isoformat(), "machine": machine(), "versions": versions, "cases": cases}
+    code = {"code": links(b)} if links(b) else {}
+    return {"date": datetime.date.today().isoformat(), "machine": machine(), "versions": versions, **code, "cases": cases}
 
 
 def table(b, r):
@@ -246,6 +309,13 @@ def pictures(d):
     return sorted((d / "results").glob("chart-*.png"), key=lambda f: int(f.stem[6:]))
 
 
+def address(code):
+    """Where a reader sees the linked code."""
+    if not code["git"].startswith("https://github.com/"):
+        return code["git"]
+    return "/".join([code["git"].removesuffix(".git"), "tree", code["commit"], *pathlib.PurePosixPath(code.get("path", ".")).parts])
+
+
 def fill(text, name, body):
     return re.sub(f"(<!-- {name} -->\n).*?(<!-- end -->)", lambda m: m[1] + body + m[2], text, count=1, flags=re.S)
 
@@ -272,7 +342,11 @@ def index():
         if "<!-- charts -->" not in old:
             old = (old.rstrip() or f"# {title}\n\n{load(d / 'bench.json')['about']}") + "\n\n<!-- charts -->\n<!-- end -->\n"
         body = "\n".join(f"![{title}, picture {f.stem[6:]}](results/{f.name})\n" for f in pictures(d))
-        file.write_text(fill(old, "charts", body), encoding="utf-8")
+        b = load(d / "bench.json")
+        if links(b) and "<!-- code -->" not in old:
+            old = old.rstrip() + "\n\n## Code in other repositories\n\n<!-- code -->\n<!-- end -->\n"
+        rows = "".join(f"- {b['languages'][key]['name']}: [{code['git'].removeprefix('https://')} at {code['commit'][:8]}]({address(code)})\n" for key, code in links(b).items())
+        file.write_text(fill(fill(old, "charts", body), "code", rows), encoding="utf-8")
 
 
 def main():

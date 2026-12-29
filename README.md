@@ -43,6 +43,6 @@ Replace `template` with the folder of a benchmark from the tables above. The Rus
 
 ## Propose a benchmark
 
-Copy `template`, write your programs and open a pull request. [CONTRIBUTING.md](CONTRIBUTING.md) has the steps and the rules. Foundation does not have to win.
+Copy `template`, write your programs and open a pull request. The code can stay in your own repository: `bench.json` then links it at an exact commit. [CONTRIBUTING.md](CONTRIBUTING.md) has the steps and the rules. Foundation does not have to win.
 
 The code is under the MIT license, except for files that name another one.

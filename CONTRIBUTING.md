@@ -1,7 +1,7 @@
 # Propose a benchmark
 
 1. Copy `template` to `community/YYYY-MM-DD-short-name`.
-2. Write the same program in two languages or more, one folder for each.
+2. Write the same program in two languages or more, one folder for each. The code can also stay in your own repository: see [Code in another repository](#code-in-another-repository).
 3. Fill in `bench.json`.
 4. Close other programs and run `python3 bench.py run community/YYYY-MM-DD-short-name`. It writes `results/author.json` with every single time, your processor and the compiler versions.
 5. Run `python3 bench.py check` and open a pull request.
@@ -14,6 +14,22 @@ To make an existing version faster, change its code, run step 4 again and open a
 - Use normal release options, and keep the safety checks the same in all versions. If a language cannot have a check, say so in `about`.
 - Only add code you wrote or code whose license allows it. Put its origin in `source`.
 - Keep files over 1 MB out of the repository: list them in `data` with an address and a SHA-256.
+
+## Code in another repository
+
+Leave out the folder of a language and add `code` to it in `bench.json`:
+
+```json
+"code": {
+  "git": "https://github.com/you/your-program",
+  "commit": "0123456789abcdef0123456789abcdef01234567",
+  "path": "rust"
+}
+```
+
+`commit` is the full hash, which `git rev-parse HEAD` prints. Branches and tags are refused, because they can move after the times were measured. `path` is the folder where the commands of `build` and `run` start; leave it out when that is the top of the repository. The repository must be public. Submodules are not downloaded.
+
+`bench.py` downloads that commit and writes it into the results. When you change the commit, measure again and send the new results in the same pull request.
 
 ## What CI does
 
@@ -43,6 +59,6 @@ Your times are then accepted, but the table says that they come only from you. A
 | `note` | One sentence for the bottom of the chart. |
 | `image` | A picture for the side of the chart: `file` in your folder, better with a transparent background, and `credit` with its author and license. |
 | `data` | Files to download: `file`, `url`, `sha256`, `source`. |
-| `languages` | For each one: `name`, `version`, `source`, `build`, `run`, and `show`, the command that prints the compiler version. `color`, like `#5b8def`, changes the color in the chart. |
+| `languages` | For each one: `code` when the program is in another repository, `name`, `version`, `source`, `build`, `run`, and `show`, the command that prints the compiler version. `color`, like `#5b8def`, changes the color in the chart. |
 
 `{out}` is the folder for the built programs and `{data}` the one for the downloaded files. To use a compiler that GitHub's computers do not have, add `tools/LANGUAGE.sh`. It gets a version and a folder, installs the compiler there and writes a file named `env` with the variables to set.
