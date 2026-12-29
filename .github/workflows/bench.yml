@@ -116,7 +116,7 @@ jobs:
           python3 bench.py check
           for dir in $(jq -r '.[] | select(. != "template")' <<< "$DIRS"); do python3 chart.py "$dir"; done
           python3 bench.py index
-          git add README.md published community
+          git add -A
           git diff --cached --quiet && exit 0
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
