@@ -1,0 +1,111 @@
+name: Benchmarks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      dir:
+        description: Folder to run again, for example published/2026-12-29-slicer
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  check:
+    name: Check
+    runs-on: ubuntu-24.04
+    outputs:
+      dirs: ${{ steps.pick.outputs.dirs }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check every benchmark
+        run: python3 bench.py check
+      - name: Pick the benchmarks that changed
+        id: pick
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          ASKED: ${{ inputs.dir }}
+        run: python3 .github/pick.py >> "$GITHUB_OUTPUT"
+
+  run:
+    name: ${{ matrix.dir }}
+    needs: check
+    if: needs.check.outputs.dirs != '[]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        dir: ${{ fromJSON(needs.check.outputs.dirs) }}
+    env:
+      DIR: ${{ matrix.dir }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Read what CI can do
+        id: ci
+        run: python3 -c 'import json,os; print("mode="+json.load(open(os.environ["DIR"]+"/bench.json")).get("ci","run"))' >> "$GITHUB_OUTPUT"
+      - name: Install the compilers
+        if: steps.ci.outputs.mode != 'none'
+        run: python3 bench.py tools "$DIR"
+      - name: Build only
+        if: steps.ci.outputs.mode == 'build'
+        run: python3 bench.py build "$DIR"
+      - name: Build, compare the output and measure
+        if: steps.ci.outputs.mode == 'run'
+        run: python3 bench.py run "$DIR" -o out/ci.json
+      - name: Compare with the author
+        if: steps.ci.outputs.mode == 'run' && matrix.dir != 'template'
+        run: |
+          python3 bench.py compare "$DIR" out/ci.json | tee -a "$GITHUB_STEP_SUMMARY"
+          exit "${PIPESTATUS[0]}"
+      - name: Name the results
+        id: name
+        if: steps.ci.outputs.mode == 'run' && matrix.dir != 'template'
+        run: |
+          mkdir -p "send/$DIR/results"
+          cp out/ci.json "send/$DIR/results/ci.json"
+          echo "artifact=${DIR//\//.}" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.name.outputs.artifact
+        with:
+          name: ${{ steps.name.outputs.artifact }}
+          path: send
+
+  record:
+    name: Keep the results of CI
+    needs: run
+    if: always() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && needs.run.result != 'cancelled'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: new
+          merge-multiple: true
+      - name: Commit the results and the tables
+        run: |
+          [ ! -d new ] || cp -r new/. .
+          rm -rf new
+          python3 bench.py check
+          python3 bench.py index
+          git add README.md published community
+          git diff --cached --quiet && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "chore: record the results of CI"
+          git pull --rebase origin main
+          git push

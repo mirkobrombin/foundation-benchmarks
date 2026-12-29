@@ -1,0 +1,30 @@
+{
+  "title": "Collatz steps",
+  "about": "Finds the longest Collatz sequence that starts below a limit. Integer work only, no memory.",
+  "author": "your GitHub name",
+  "clock": "process",
+  "threads": 1,
+  "rounds": 9,
+  "cases": [
+    { "name": "limit 300,000", "args": ["300000"] }
+  ],
+  "languages": {
+    "foundation": {
+      "name": "Foundation",
+      "version": "1.7.5",
+      "source": "written for this repository",
+      "show": ["foundationc", "--version"],
+      "build": [["foundationc", "build", "main.fn", "--backend", "forge", "-o", "{out}/foundation"]],
+      "run": ["{out}/foundation"]
+    },
+    "rust": {
+      "name": "Rust",
+      "version": "1.99.1",
+      "source": "written for this repository",
+      "show": ["rustc", "--version"],
+      "build": [["rustc", "--edition", "2021", "-C", "opt-level=3", "-C", "overflow-checks=on", "main.rs", "-o", "{out}/rust"]],
+      "run": ["{out}/rust"]
+    }
+  },
+  "ci": "run"
+}

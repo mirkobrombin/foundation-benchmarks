@@ -1,0 +1,9 @@
+**What does it measure?**
+
+**Computer used for `results/author.json`:**
+
+- [ ] Every version uses the same algorithm and prints the same output
+- [ ] The safety checks are the same in all versions, or `about` says what differs
+- [ ] I wrote the code, or `source` says where it comes from and its license allows it
+- [ ] `python3 bench.py check` passes
+- [ ] CI can run it, or `reason` says why not

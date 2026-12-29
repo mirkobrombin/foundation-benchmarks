@@ -1,0 +1,41 @@
+# Foundation benchmarks
+
+The code and the raw times behind the speed comparisons I post about [Foundation](https://lang.foundation), my programming language. Each benchmark is one program written in several languages, so you can read every version, run them on your computer and propose a faster one.
+
+## Benchmarks I posted
+
+<!-- published -->
+Nothing here yet.
+<!-- end -->
+
+## Benchmarks from other people
+
+<!-- community -->
+Nothing here yet.
+<!-- end -->
+
+The **Checked** column of these tables says who has run the benchmark:
+
+- **run by CI**: GitHub built every version, got the same output from all of them and measured the times again. They are in `results/ci.json`.
+- **repeated by N**: CI cannot run it, but N other people did, and their results are in the folder.
+- **built by CI, times by the author**: the code compiles on GitHub, the times come only from the author.
+- **author only**: nobody else has run it yet.
+
+GitHub's computers are shared, so times in CI move from run to run. Use them to compare languages with each other. The times in the pictures come from `results/author.json`.
+
+## Run one yourself
+
+You need Linux and Python 3.11. This downloads the compilers into `.tools`, builds the programs and measures them:
+
+```sh
+python3 bench.py tools template
+python3 bench.py run template -o mine.json
+```
+
+Replace `template` with the folder of a benchmark from the tables above. The Rust versions need `rustup`, and the ones in [Blood](https://github.com/anomalyco/blood) need `clang`.
+
+## Propose a benchmark
+
+Copy `template`, write your programs and open a pull request. [CONTRIBUTING.md](CONTRIBUTING.md) has the steps and the rules. Foundation does not have to win.
+
+The code is under the MIT license, except for files that name another one.

@@ -1,0 +1,285 @@
+#!/usr/bin/env python3
+"""Check, build and measure the benchmarks of this repository. Needs Python 3.11 and Linux, nothing else.
+
+  bench.py check [DIR...]     read bench.json and the results, without running anything
+  bench.py tools DIR          download the compilers that DIR names into .tools
+  bench.py run DIR [-o FILE]  build every program, compare the output, measure, write the results
+  bench.py compare DIR FILE   compare new results with the ones of the author
+  bench.py index              write the tables of README.md
+"""
+import argparse, datetime, hashlib, json, os, pathlib, platform, random, re, statistics, subprocess, sys, time, urllib.request
+
+ROOT = pathlib.Path(__file__).resolve().parent
+WORK = ROOT / ".work"
+TOOLS = ROOT / ".tools"
+GROUPS = ("published", "community")
+NAME = re.compile(r"\d{4}-\d{2}-\d{2}-[a-z0-9]+(-[a-z0-9]+)*")
+CI = ("run", "build", "none")
+
+
+def benchmarks():
+    return [d for g in GROUPS for d in sorted((ROOT / g).glob("*/"), reverse=True) if d.is_dir()]
+
+
+def load(path):
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def check(directory):
+    """Return the problems of one benchmark."""
+    wrong = []
+    need = lambda ok, text: ok or wrong.append(text)
+    try:
+        b = load(directory / "bench.json")
+    except (OSError, ValueError) as error:
+        return [f"bench.json: {error}"]
+    known = {"title", "about", "author", "clock", "threads", "rounds", "cases", "data", "languages", "ci", "reason", "post"}
+    need(not set(b) - known, f"unknown fields: {sorted(set(b) - known)}")
+    for field in ("title", "about", "author"):
+        need(isinstance(b.get(field), str) and b[field].strip(), f"{field} is missing")
+    if directory.name != "template":
+        need(NAME.fullmatch(directory.name), "the folder must be named YYYY-MM-DD-short-name")
+    need(b.get("clock", "process") in ("process", "program"), "clock must be process or program")
+    need(isinstance(b.get("threads", 1), int) and b.get("threads", 1) > 0, "threads must be a positive number")
+    need(isinstance(b.get("rounds", 9), int) and b.get("rounds", 9) >= 5, "rounds must be 5 or more")
+    need(b.get("cases") and all({"name", "args"} == set(c) for c in b["cases"]), "every case needs a name and args")
+    need(b.get("ci", "run") in CI, f"ci must be one of {', '.join(CI)}")
+    need(b.get("ci", "run") == "run" or len(b.get("reason", "")) >= 20, "say in reason why CI cannot run this")
+    languages = b.get("languages") or {}
+    need(len(languages) >= 2, "a comparison needs two languages or more")
+    for key, x in languages.items():
+        missing = {"name", "version", "build", "run", "source"} - set(x)
+        need(not missing, f"{key}: missing {sorted(missing)}")
+        need((directory / key).is_dir() and any((directory / key).iterdir()), f"{key}: the folder with the code is missing")
+    for x in b.get("data", []):
+        need({"file", "url", "sha256", "source"} <= set(x), "data needs file, url, sha256 and source")
+        need(str(x.get("url", "")).startswith("https://"), "data must come from an https address")
+        need(pathlib.PurePath(str(x.get("file", "/"))).name == x.get("file"), "data file must be a plain name")
+    try:
+        results(b, load(directory / "results" / "author.json"))
+    except FileNotFoundError:
+        need(directory.name == "template", "results/author.json is missing: write it with bench.py run")
+    except (KeyError, TypeError, ValueError) as error:
+        wrong.append(f"results/author.json: {error!r}")
+    for file in (directory / "results").glob("*.json"):
+        try:
+            results(b, load(file))
+        except (KeyError, TypeError, ValueError) as error:
+            need(file.name == "author.json", f"results/{file.name}: {error!r}")
+    return wrong
+
+
+def results(b, r):
+    """Fail when a results file does not belong to this benchmark."""
+    if set(r["cases"]) != {c["name"] for c in b["cases"]}:
+        raise ValueError("the cases differ from bench.json")
+    for name, case in r["cases"].items():
+        if set(case["ms"]) != set(b["languages"]):
+            raise ValueError(f"{name}: the languages differ from bench.json")
+        if min(map(len, case["ms"].values())) < 5:
+            raise ValueError(f"{name}: fewer than 5 runs")
+        if not re.fullmatch("[0-9a-f]{64}", case["output"]):
+            raise ValueError(f"{name}: output must be a SHA-256")
+    for field in ("cpu", "system", "date", "versions"):
+        if not r["machine" if field in ("cpu", "system") else field]:
+            raise ValueError(f"{field} is empty")
+
+
+def tool_environment(b):
+    env = dict(os.environ)
+    for key, x in b["languages"].items():
+        file = TOOLS / f"{key}-{x['version']}" / "env"
+        if file.exists():
+            for line in file.read_text().splitlines():
+                k, v = line.split("=", 1)
+                env[k] = v + os.pathsep + env["PATH"] if k == "PATH" else v
+    return env
+
+
+def install(directory):
+    b = load(directory / "bench.json")
+    for key, x in b["languages"].items():
+        script, target = ROOT / "tools" / f"{key}.sh", TOOLS / f"{key}-{x['version']}"
+        if (target / "env").exists():
+            continue
+        if not script.exists():
+            print(f"{key}: no tools/{key}.sh, the compiler on this computer is used")
+            continue
+        target.mkdir(parents=True, exist_ok=True)
+        subprocess.run(["bash", str(script), x["version"], str(target)], check=True)
+
+
+def data(b, folder):
+    for x in b.get("data", []):
+        file = folder / x["file"]
+        if not file.exists():
+            print("download", x["url"], flush=True)
+            urllib.request.urlretrieve(x["url"], file)
+        with open(file, "rb") as f:
+            found = hashlib.file_digest(f, "sha256").hexdigest()
+        if found != x["sha256"]:
+            file.unlink()
+            sys.exit(f"{x['file']}: SHA-256 is {found}, expected {x['sha256']}")
+
+
+def machine():
+    cpu = platform.processor()
+    try:
+        cpu = re.search(r"model name\s*:\s*(.+)", open("/proc/cpuinfo").read())[1]
+    except (OSError, TypeError):
+        pass
+    return {"cpu": cpu, "cores": os.cpu_count(), "system": f"{platform.system()} {platform.machine()}"}
+
+
+def build(directory, b, env):
+    out, stock = WORK / directory.name / "out", WORK / directory.name / "data"
+    out.mkdir(parents=True, exist_ok=True)
+    stock.mkdir(parents=True, exist_ok=True)
+    data(b, stock)
+    places = {"{out}": str(out), "{data}": str(stock)}
+
+    def fill(words):
+        for a, z in places.items():
+            words = [w.replace(a, z) for w in words]
+        return words
+
+    versions = {}
+    for key, x in b["languages"].items():
+        for command in x["build"]:
+            print(key, " ".join(command), flush=True)
+            subprocess.run(fill(command), cwd=directory / key, env=env, check=True, stdin=subprocess.DEVNULL)
+        shown = x["version"]
+        if "show" in x:
+            shown = subprocess.run(x["show"], env=env, check=True, capture_output=True, text=True).stdout.strip().splitlines()[0]
+            if x["version"] not in shown:
+                sys.exit(f"{key}: bench.json says {x['version']}, the compiler says {shown}")
+        versions[key] = shown
+    return fill, versions
+
+
+def measure(directory, rounds):
+    b = load(directory / "bench.json")
+    env = tool_environment(b)
+    fill, versions = build(directory, b, env)
+    if b.get("threads", 1) == 1 and hasattr(os, "sched_setaffinity"):
+        os.sched_setaffinity(0, {max(os.sched_getaffinity(0))})
+    rounds = rounds or b.get("rounds", 9)
+    cases, order = {}, random.Random(1)
+    for case in b["cases"]:
+        ms, seen = {k: [] for k in b["languages"]}, {}
+        for turn in range(rounds + 1):
+            for key in order.sample(list(ms), len(ms)):
+                command = fill(b["languages"][key]["run"] + case["args"])
+                start = time.perf_counter_ns()
+                done = subprocess.run(command, cwd=directory / key, env=env, capture_output=True, stdin=subprocess.DEVNULL)
+                spent = time.perf_counter_ns() - start
+                if done.returncode:
+                    sys.exit(f"{key}, {case['name']}: exit code {done.returncode}\n{done.stderr.decode(errors='replace')[-2000:]}")
+                output = done.stdout
+                if b.get("clock", "process") == "program":
+                    first, output = output.split(None, 1)
+                    spent = int(first)
+                seen.setdefault(output.strip(), key)
+                if len(seen) > 1:
+                    sys.exit(f"{case['name']}: the output of {key} is different:\n" + "\n".join(f"{k}: {o[:300]!r}" for o, k in seen.items()))
+                if turn:
+                    ms[key].append(round(spent / 1e6, 3))
+        cases[case["name"]] = {"output": hashlib.sha256(next(iter(seen))).hexdigest(), "ms": ms}
+    return {"date": datetime.date.today().isoformat(), "machine": machine(), "versions": versions, "cases": cases}
+
+
+def table(b, r):
+    names = list(b["languages"])
+    lines = ["| | " + " | ".join(b["languages"][k]["name"] for k in names) + " |", "|---|" + "---:|" * len(names)]
+    for name, case in r["cases"].items():
+        lines.append(f"| {name} | " + " | ".join(f"{statistics.median(case['ms'][k]):.1f} ms" for k in names) + " |")
+    return "\n".join(lines)
+
+
+def compare(directory, file):
+    """The output must match. Speed differences are shown, because two computers never agree."""
+    b, ours, new = load(directory / "bench.json"), load(directory / "results" / "author.json"), load(file)
+    results(b, new)
+    same, notes = True, []
+    base = next(iter(b["languages"]))
+    for name, case in new["cases"].items():
+        old = ours["cases"][name]
+        if old["output"] != case["output"]:
+            same = False
+            notes.append(f"- **{name}: the output is not the one of the author.**")
+        for key in b["languages"]:
+            ratio = lambda c: statistics.median(c["ms"][key]) / statistics.median(c["ms"][base])
+            if key != base and not 0.8 < ratio(case) / ratio(old) < 1.25:
+                notes.append(f"- {name}: {b['languages'][key]['name']} takes {ratio(old):.2f} times {b['languages'][base]['name']} for the author, {ratio(case):.2f} times here.")
+    print(f"## {b['title']}\n\nMedian on this machine ({new['machine']['cpu']}):\n\n{table(b, new)}\n\nMedian of the author ({ours['machine']['cpu']}):\n\n{table(b, ours)}\n")
+    print("\n".join(notes) if notes else "The output is the same, and the proportions are within 25%.")
+    return same
+
+
+def state(directory):
+    b = load(directory / "bench.json")
+    others = [f for f in sorted((directory / "results").glob("*.json")) if f.stem not in ("author", "ci")]
+    if (directory / "results" / "ci.json").exists():
+        return "run by CI"
+    if others:
+        return f"repeated by {len(others)}"
+    return {"run": "waiting for CI", "build": "built by CI, times by the author", "none": "author only"}[b.get("ci", "run")]
+
+
+def index():
+    text = (ROOT / "README.md").read_text(encoding="utf-8")
+    for group in GROUPS:
+        rows = [d for d in benchmarks() if d.parent.name == group]
+        body = "Nothing here yet."
+        if rows:
+            body = "| Date | Benchmark | Languages | Checked |\n|---|---|---|---|\n" + "\n".join(
+                f"| {d.name[:10]} | [{b['title']}]({group}/{d.name}/) | {', '.join(x['name'] for x in b['languages'].values())} | {state(d)} |"
+                for d in rows for b in [load(d / "bench.json")])
+        text = re.sub(f"(<!-- {group} -->\n).*?(\n<!-- end -->)", lambda m: m[1] + body + m[2], text, flags=re.S)
+    return text
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    s = p.add_subparsers(dest="do", required=True)
+    s.add_parser("check").add_argument("dirs", nargs="*", type=pathlib.Path)
+    for name in ("tools", "build"):
+        s.add_parser(name).add_argument("dir", type=pathlib.Path)
+    r = s.add_parser("run")
+    r.add_argument("dir", type=pathlib.Path)
+    r.add_argument("-o", "--output", type=pathlib.Path)
+    r.add_argument("--rounds", type=int)
+    c = s.add_parser("compare")
+    c.add_argument("dir", type=pathlib.Path)
+    c.add_argument("file", type=pathlib.Path)
+    s.add_parser("index")
+    a = p.parse_args()
+    if a.do == "check":
+        bad = 0
+        for d in [x.resolve() for x in a.dirs] or [ROOT / "template", *benchmarks()]:
+            wrong = check(d)
+            bad += len(wrong)
+            print(f"{d.name}: " + ("ok" if not wrong else "\n  " + "\n  ".join(wrong)))
+        return bool(bad)
+    if a.do == "tools":
+        install(a.dir.resolve())
+    if a.do == "build":
+        d = a.dir.resolve()
+        b = load(d / "bench.json")
+        build(d, b, tool_environment(b))
+    if a.do == "run":
+        d = a.dir.resolve()
+        found = measure(d, a.rounds)
+        file = a.output or d / "results" / "author.json"
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.write_text(json.dumps(found, indent=1) + "\n", encoding="utf-8")
+        print(table(load(d / "bench.json"), found))
+    if a.do == "compare":
+        return not compare(a.dir.resolve(), a.file)
+    if a.do == "index":
+        (ROOT / "README.md").write_text(index(), encoding="utf-8")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

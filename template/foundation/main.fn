@@ -1,0 +1,31 @@
+package main
+
+import std.format
+import std.parse
+
+fn steps(start u64) u64 {
+    var value = start
+    var count u64 = 1
+    while value != 1 {
+        if value % 2 == 0 { value = value / 2 } else { value = value * 3 + 1 }
+        count += 1
+    }
+    count
+}
+
+fn main(args [String]) i32 {
+    const limit = parse.U64(args[0]) else { return 2 }
+    var best u64 = 1
+    var longest u64 = 1
+    var start u64 = 1
+    while start < limit {
+        const found = steps(start)
+        if found > longest {
+            longest = found
+            best = start
+        }
+        start += 1
+    }
+    print(format.U64(best) + " " + format.U64(longest))
+    0
+}
