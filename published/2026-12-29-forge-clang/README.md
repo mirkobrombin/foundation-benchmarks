@@ -17,7 +17,7 @@ Foundation 1.7.7 is not released yet. I will run this again with the released co
 [count.py](compile/count.py) counts the CPU instructions with the counter of the processor. All the counts are in [counts.json](compile/counts.json).
 
 - **Compiling:** Clang gets the program as LLVM bitcode, written by `foundationc emit-llvm`, and makes an object. What Clang needs for an empty program, about 38 million instructions, is taken away. For Forge it is the step from the checked program to the object. That step also makes the copies of generic functions, which Clang gets ready made.
-- **8.9x** is the sum of the 13 programs. **11.9x** is the geometric mean of the 13 ratios.
+- **8.9x** is the sum of the 13 programs. **11.9x** is the geometric mean of the 13 ratios. Against Clang -O0 the sum is 2.2 times smaller.
 - **Memory:** the most that the whole process had, `foundationc` with its front end and Clang with its start-up. 4.7x is a geometric mean too.
 - **Generated code:** the instructions that each program runs when Forge or LLVM builds it.
 
