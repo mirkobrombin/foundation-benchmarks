@@ -7,7 +7,12 @@ The code and the raw times behind the speed comparisons I post about [Foundation
 <!-- published -->
 | Date | Benchmark | Languages | Checked |
 |---|---|---|---|
-| 2026-12-29 | [3D printing slicer](published/2026-12-29-slicer/) | Foundation, Blood, Rust | author only |
+| 2026-12-29 | [The same 3D printing slicer in three languages](published/2026-12-29-slicer/) | Foundation, Blood, Rust | author only |
+| 2026-12-29 | [Foundation and Pace in 12 small programs](published/2026-12-29-pace/) | Foundation, Pace | author only |
+
+[![The same 3D printing slicer in three languages](published/2026-12-29-slicer/results/chart-1.png)](published/2026-12-29-slicer/)
+
+[![Foundation and Pace in 12 small programs](published/2026-12-29-pace/results/chart-1.png)](published/2026-12-29-pace/)
 <!-- end -->
 
 ## Benchmarks from other people

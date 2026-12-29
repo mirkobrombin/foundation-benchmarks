@@ -1,0 +1,36 @@
+fn sieve(n: int) -> int {
+    let composite = Bytes.ofSize(n)
+    var p = 2
+
+    while p * p < n {
+        if composite.get(p) == 0 {
+            var j = p * p
+
+            while j < n {
+                composite.set(j, 1)
+                j = j + p
+            }
+        }
+
+        p = p + 1
+    }
+
+    var count = 0
+    var sum = 0
+    var i = 2
+
+    while i < n {
+        if composite.get(i) == 0 {
+            count = count + 1
+            sum = sum + i
+        }
+
+        i = i + 1
+    }
+
+    return count ^ sum
+}
+
+fn main() {
+    println(sieve(50000000))
+}

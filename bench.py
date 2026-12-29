@@ -5,7 +5,7 @@
   bench.py tools DIR          download the compilers that DIR names into .tools
   bench.py run DIR [-o FILE]  build every program, compare the output, measure, write the results
   bench.py compare DIR FILE   compare new results with the ones of the author
-  bench.py index              write the tables of README.md
+  bench.py index              write the tables and the charts into the README files
 """
 import argparse, datetime, hashlib, json, os, pathlib, platform, random, re, statistics, subprocess, sys, time, urllib.request
 
@@ -33,7 +33,7 @@ def check(directory):
         b = load(directory / "bench.json")
     except (OSError, ValueError) as error:
         return [f"bench.json: {error}"]
-    known = {"title", "about", "author", "clock", "threads", "rounds", "cases", "data", "languages", "ci", "reason", "post"}
+    known = {"title", "about", "author", "clock", "threads", "rounds", "cases", "data", "languages", "ci", "reason", "note", "image"}
     need(not set(b) - known, f"unknown fields: {sorted(set(b) - known)}")
     for field in ("title", "about", "author"):
         need(isinstance(b.get(field), str) and b[field].strip(), f"{field} is missing")
@@ -42,7 +42,7 @@ def check(directory):
     need(b.get("clock", "process") in ("process", "program"), "clock must be process or program")
     need(isinstance(b.get("threads", 1), int) and b.get("threads", 1) > 0, "threads must be a positive number")
     need(isinstance(b.get("rounds", 9), int) and b.get("rounds", 9) >= 5, "rounds must be 5 or more")
-    need(b.get("cases") and all({"name", "args"} == set(c) for c in b["cases"]), "every case needs a name and args")
+    need(b.get("cases") and all({"name", "args"} <= set(c) <= {"name", "args", "note"} for c in b["cases"]), "every case needs a name and args")
     need(b.get("ci", "run") in CI, f"ci must be one of {', '.join(CI)}")
     need(b.get("ci", "run") == "run" or len(b.get("reason", "")) >= 20, "say in reason why CI cannot run this")
     languages = b.get("languages") or {}
@@ -50,7 +50,12 @@ def check(directory):
     for key, x in languages.items():
         missing = {"name", "version", "build", "run", "source"} - set(x)
         need(not missing, f"{key}: missing {sorted(missing)}")
+        need(re.fullmatch("#[0-9a-fA-F]{6}", x.get("color", "#000000")), f"{key}: color must look like #5b8def")
         need((directory / key).is_dir() and any((directory / key).iterdir()), f"{key}: the folder with the code is missing")
+    if "image" in b:
+        image = b["image"]
+        need(isinstance(image, dict) and set(image) == {"file", "credit"}, "image needs a file and a credit")
+        need(isinstance(image, dict) and re.fullmatch(r"[\w.-]+\.(png|jpg|webp|svg)", str(image.get("file"))) and (directory / image["file"]).is_file(), "the image must be a PNG, JPEG, WebP or SVG in this folder")
     for x in b.get("data", []):
         need({"file", "url", "sha256", "source"} <= set(x), "data needs file, url, sha256 and source")
         need(str(x.get("url", "")).startswith("https://"), "data must come from an https address")
@@ -236,7 +241,17 @@ def state(directory):
     return {"run": "waiting for CI", "build": "built by CI, times by the author", "none": "author only"}[b.get("ci", "run")]
 
 
+def pictures(d):
+    """The charts of one benchmark, in order."""
+    return sorted((d / "results").glob("chart-*.png"), key=lambda f: int(f.stem[6:]))
+
+
+def fill(text, name, body):
+    return re.sub(f"(<!-- {name} -->\n).*?(<!-- end -->)", lambda m: m[1] + body + m[2], text, count=1, flags=re.S)
+
+
 def index():
+    """Write the tables and the charts into the README files."""
     text = (ROOT / "README.md").read_text(encoding="utf-8")
     for group in GROUPS:
         rows = [d for d in benchmarks() if d.parent.name == group]
@@ -245,8 +260,19 @@ def index():
             body = "| Date | Benchmark | Languages | Checked |\n|---|---|---|---|\n" + "\n".join(
                 f"| {d.name[:10]} | [{b['title']}]({group}/{d.name}/) | {', '.join(x['name'] for x in b['languages'].values())} | {state(d)} |"
                 for d in rows for b in [load(d / "bench.json")])
-        text = re.sub(f"(<!-- {group} -->\n).*?(\n<!-- end -->)", lambda m: m[1] + body + m[2], text, flags=re.S)
-    return text
+        for d in rows[:3]:
+            shown = pictures(d)[:1]
+            body += "".join(f"\n\n[![{load(d / 'bench.json')['title']}]({f.relative_to(ROOT)})]({group}/{d.name}/)" for f in shown)
+        text = fill(text, group, body + "\n")
+    (ROOT / "README.md").write_text(text, encoding="utf-8")
+    for d in benchmarks():
+        file = d / "README.md"
+        old = file.read_text(encoding="utf-8") if file.exists() else ""
+        title = load(d / "bench.json")["title"]
+        if "<!-- charts -->" not in old:
+            old = (old.rstrip() or f"# {title}\n\n{load(d / 'bench.json')['about']}") + "\n\n<!-- charts -->\n<!-- end -->\n"
+        body = "\n".join(f"![{title}, picture {f.stem[6:]}](results/{f.name})\n" for f in pictures(d))
+        file.write_text(fill(old, "charts", body), encoding="utf-8")
 
 
 def main():
@@ -288,7 +314,7 @@ def main():
     if a.do == "compare":
         return not compare(a.dir.resolve(), a.file)
     if a.do == "index":
-        (ROOT / "README.md").write_text(index(), encoding="utf-8")
+        index()
     return 0
 
 

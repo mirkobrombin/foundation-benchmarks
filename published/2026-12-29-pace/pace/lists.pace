@@ -1,0 +1,28 @@
+fn main() {
+    let n = 1000000
+    var total = 0
+    var round = 0
+
+    while round < 500 {
+        let values = List<int>.withCapacity(n)
+        var i = 0
+
+        while i < n {
+            values.push((i * 17 + round) % 997)
+            i = i + 1
+        }
+
+        var sum = 0
+        var k = 0
+
+        while k < values.len {
+            sum = sum + values[k]
+            k = k + 1
+        }
+
+        total = total + sum
+        round = round + 1
+    }
+
+    println(total)
+}

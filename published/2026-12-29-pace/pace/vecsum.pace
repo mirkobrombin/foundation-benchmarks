@@ -1,0 +1,29 @@
+fn sumPasses(values: List<int>, passes: int) -> int {
+    var sum = 0
+    var pass = 0
+
+    while pass < passes {
+        var i = 0
+
+        while i < values.len {
+            sum = sum + values[i]
+            i = i + 1
+        }
+
+        pass = pass + 1
+    }
+
+    return sum
+}
+
+fn main() {
+    let values = List<int>.withCapacity(1000000)
+    var i = 0
+
+    while i < 1000000 {
+        values.push((i * 17 + 3) % 997)
+        i = i + 1
+    }
+
+    println(sumPasses(values, 500))
+}

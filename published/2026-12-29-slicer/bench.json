@@ -1,13 +1,15 @@
 {
-  "title": "3D printing slicer",
+  "title": "The same 3D printing slicer in three languages",
   "about": "Cuts a statue of 840,200 triangles into the closed outlines that a 3D printer follows, layer by layer. The time starts when the file is already in memory. Bounds and overflow checks are on in all three.",
   "author": "mirkobrombin",
   "clock": "program",
   "threads": 1,
   "rounds": 9,
+  "note": "Bounds and overflow checks are on. The file is already in memory.",
+  "image": { "file": "statue.png", "credit": "Statue: Su Laegildah by Ben Dansie, CC0, 840,200 triangles." },
   "cases": [
-    { "name": "750 layers", "args": ["{data}/statue.stl", "200", "1"] },
-    { "name": "3,000 layers", "args": ["{data}/statue.stl", "50", "1"] }
+    { "name": "750 layers", "note": "0.2 mm each", "args": ["{data}/statue.stl", "200", "1"] },
+    { "name": "3,000 layers", "note": "0.05 mm each", "args": ["{data}/statue.stl", "50", "1"] }
   ],
   "data": [
     {

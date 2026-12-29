@@ -70,13 +70,23 @@ jobs:
         run: |
           python3 bench.py compare "$DIR" out/ci.json | tee -a "$GITHUB_STEP_SUMMARY"
           exit "${PIPESTATUS[0]}"
+      - name: Draw the charts
+        if: matrix.dir != 'template'
+        run: |
+          results=$([ -f out/ci.json ] && echo out/ci.json || echo "$DIR/results/author.json")
+          python3 chart.py "$DIR" --results "$results" --to out/charts
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: matrix.dir != 'template'
+        with:
+          name: charts-${{ strategy.job-index }}
+          path: out/charts
       - name: Name the results
         id: name
         if: steps.ci.outputs.mode == 'run' && matrix.dir != 'template'
         run: |
           mkdir -p "send/$DIR/results"
           cp out/ci.json "send/$DIR/results/ci.json"
-          echo "artifact=${DIR//\//.}" >> "$GITHUB_OUTPUT"
+          echo "artifact=results-${DIR//\//.}" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: steps.name.outputs.artifact
         with:
@@ -85,7 +95,7 @@ jobs:
 
   record:
     name: Keep the results of CI
-    needs: run
+    needs: [check, run]
     if: always() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && needs.run.result != 'cancelled'
     runs-on: ubuntu-24.04
     permissions:
@@ -95,17 +105,21 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           path: new
+          pattern: results-*
           merge-multiple: true
-      - name: Commit the results and the tables
+      - name: Commit the results, the charts and the tables
+        env:
+          DIRS: ${{ needs.check.outputs.dirs }}
         run: |
           [ ! -d new ] || cp -r new/. .
           rm -rf new
           python3 bench.py check
+          for dir in $(jq -r '.[] | select(. != "template")' <<< "$DIRS"); do python3 chart.py "$dir"; done
           python3 bench.py index
           git add README.md published community
           git diff --cached --quiet && exit 0
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "chore: record the results of CI"
+          git commit -m "chore: record the results of CI [skip ci]"
           git pull --rebase origin main
           git push

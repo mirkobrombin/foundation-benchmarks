@@ -28,6 +28,10 @@ Some benchmarks need a graphics card, a licensed compiler or an hour of work. Se
 
 Your times are then accepted, but the table says that they come only from you. Anyone can confirm them by running the benchmark and adding `results/THEIR-GITHUB-NAME.json` with a pull request.
 
+## The chart
+
+`python3 chart.py community/YYYY-MM-DD-short-name` draws `results/chart-1.png` from your results. It needs Chrome or Chromium. More languages or cases than fit in one picture go on `chart-2.png` and the next ones. You can leave this to CI: it draws the charts and updates the README files after the merge.
+
 ## Fields of bench.json
 
 | Field | Meaning |
@@ -35,8 +39,10 @@ Your times are then accepted, but the table says that they come only from you. A
 | `clock` | `process` measures the whole run. `program` reads nanoseconds from the first word that the program prints, to leave out the reading of a file. |
 | `threads` | With 1, every program runs on the same core. |
 | `rounds` | How many times each version runs, 5 or more. One more run at the start is not counted. |
-| `cases` | Names and arguments of the inputs. |
+| `cases` | The inputs: `name`, `args`, and a short `note` for the chart if you want one. |
+| `note` | One sentence for the bottom of the chart. |
+| `image` | A picture for the side of the chart: `file` in your folder, better with a transparent background, and `credit` with its author and license. |
 | `data` | Files to download: `file`, `url`, `sha256`, `source`. |
-| `languages` | For each one: `name`, `version`, `source`, `build`, `run`, and `show`, the command that prints the compiler version. |
+| `languages` | For each one: `name`, `version`, `source`, `build`, `run`, and `show`, the command that prints the compiler version. `color`, like `#5b8def`, changes the color in the chart. |
 
 `{out}` is the folder for the built programs and `{data}` the one for the downloaded files. To use a compiler that GitHub's computers do not have, add `tools/LANGUAGE.sh`. It gets a version and a folder, installs the compiler there and writes a file named `env` with the variables to set.
