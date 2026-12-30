@@ -1,0 +1,142 @@
+{
+  "title": "Foundation and Pace in 12 small programs",
+  "about": "Twelve short programs with the same algorithms in both languages: lists, maps, trees, sorting, integers and floating point. Both check list bounds. Foundation also stops on integer overflow, while Pace 0.5.0 wraps around.",
+  "author": "mirkobrombin",
+  "clock": "process",
+  "threads": 1,
+  "rounds": 9,
+  "note": "Both check list bounds, only Foundation checks integer overflow. Foundation uses Forge, Pace uses GCC, its default on Linux.",
+  "cases": [
+    {
+      "name": "lists",
+      "note": "fill and free 4 GB",
+      "args": [
+        "lists"
+      ]
+    },
+    {
+      "name": "floyd",
+      "note": "shortest paths, 700 nodes",
+      "args": [
+        "floyd"
+      ]
+    },
+    {
+      "name": "trees",
+      "note": "build and free trees",
+      "args": [
+        "trees"
+      ]
+    },
+    {
+      "name": "mandelbrot",
+      "note": "1200 x 1200 pixels",
+      "args": [
+        "mandelbrot"
+      ]
+    },
+    {
+      "name": "vecsum",
+      "note": "500M reads",
+      "args": [
+        "vecsum"
+      ]
+    },
+    {
+      "name": "sha256",
+      "note": "hash of 32 MB",
+      "args": [
+        "sha256"
+      ]
+    },
+    {
+      "name": "collatz",
+      "note": "steps up to 1M",
+      "args": [
+        "collatz"
+      ]
+    },
+    {
+      "name": "sieve",
+      "note": "primes up to 50M",
+      "args": [
+        "sieve"
+      ]
+    },
+    {
+      "name": "quicksort",
+      "note": "2M numbers",
+      "args": [
+        "quicksort"
+      ]
+    },
+    {
+      "name": "lru cache",
+      "note": "5M reads, map and list",
+      "args": [
+        "lru-cache"
+      ]
+    },
+    {
+      "name": "n-queens",
+      "note": "board of 13",
+      "args": [
+        "n-queens"
+      ]
+    },
+    {
+      "name": "loop",
+      "note": "50M steps",
+      "args": [
+        "loop"
+      ]
+    }
+  ],
+  "languages": {
+    "foundation": {
+      "name": "Foundation",
+      "version": "1.7.8",
+      "commit": "7951674f5fa3e0daaee7362c671343f09b7101e4",
+      "source": "written for this repository",
+      "show": [
+        "foundationc",
+        "--version"
+      ],
+      "build": [
+        [
+          "sh",
+          "-c",
+          "for p in *.fn; do foundationc build \"$p\" --backend forge -o \"{out}/foundation-${p%.fn}\" || exit 1; done"
+        ]
+      ],
+      "run": [
+        "sh",
+        "-c",
+        "exec \"{out}/foundation-$0\""
+      ]
+    },
+    "pace": {
+      "name": "Pace",
+      "version": "0.5.0",
+      "color": "#2f9e86",
+      "source": "written for this repository",
+      "show": [
+        "pace",
+        "--version"
+      ],
+      "build": [
+        [
+          "sh",
+          "-c",
+          "for p in *.pace; do CC=gcc pace build \"$p\" && mv \"build/${p%.pace}\" \"{out}/pace-${p%.pace}\" || exit 1; done; rm -rf build"
+        ]
+      ],
+      "run": [
+        "sh",
+        "-c",
+        "exec \"{out}/pace-$0\""
+      ]
+    }
+  },
+  "ci": "run"
+}

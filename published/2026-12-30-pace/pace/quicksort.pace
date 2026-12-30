@@ -1,0 +1,69 @@
+fn quick(a: List<int>, low0: int, high0: int) {
+    var low = low0
+    var high = high0
+
+    while low < high {
+        let pivot = a[low + ((high - low) >> 1)]
+        var i = low
+        var j = high
+
+        while i <= j {
+            while a[i] < pivot {
+                i = i + 1
+            }
+
+            while a[j] > pivot {
+                j = j - 1
+            }
+
+            if i <= j {
+                let held = a[i]
+                a[i] = a[j]
+                a[j] = held
+                i = i + 1
+                j = j - 1
+            }
+        }
+
+        if j - low < high - i {
+            if low < j {
+                quick(a, low, j)
+            }
+
+            low = i
+        } else {
+            if i < high {
+                quick(a, i, high)
+            }
+
+            high = j
+        }
+    }
+}
+
+fn main() {
+    let n = 2000000
+    let a = List<int>.withCapacity(n)
+    var state = 42
+
+    while a.len < n {
+        state = (state * 1103515245 + 12345) & 2147483647
+        a.push(state)
+    }
+
+    quick(a, 0, n - 1)
+    var checksum = 0
+    var i = 0
+
+    while i < a.len {
+        if i > 0 && a[i - 1] > a[i] {
+            println("not sorted")
+            return
+        }
+
+        checksum = (checksum * 31 + a[i]) & 2147483647
+        i = i + 1
+    }
+
+    println(checksum)
+}

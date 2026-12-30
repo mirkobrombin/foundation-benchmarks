@@ -1,0 +1,48 @@
+class Node {
+    let left: Node?
+    let right: Node?
+
+    fn init(left: Node?, right: Node?) {
+        self.left = left
+        self.right = right
+    }
+}
+
+fn makeTree(depth: int) -> Node? {
+    if depth <= 0 {
+        return null
+    }
+
+    return Node(left: makeTree(depth - 1), right: makeTree(depth - 1))
+}
+
+fn checkTree(tree: Node?) -> int {
+    if tree == null {
+        return 1
+    }
+
+    let node = tree!
+    return 1 + checkTree(node.left) + checkTree(node.right)
+}
+
+fn main() {
+    let least = 4
+    let most = 18
+    var total = checkTree(makeTree(most + 1))
+    let kept = makeTree(most)
+    var depth = least
+
+    while depth <= most {
+        var rounds = 1 << (most - depth + least)
+
+        while rounds > 0 {
+            total = total + checkTree(makeTree(depth))
+            rounds = rounds - 1
+        }
+
+        depth = depth + 2
+    }
+
+    total = total + checkTree(kept)
+    println(total)
+}
