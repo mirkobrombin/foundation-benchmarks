@@ -12,6 +12,6 @@ A slicer turns a 3D model into the outlines that a printer follows, one layer at
 
 The time leaves out the reading of the file. All three use one thread, with bounds and overflow checks on.
 
-[The picture I posted](picture.png) shows my first run. The one above is a second run on the same computer, and `results/author.json` has every single time of it.
+[The picture I posted](picture.png) shows my first run. The one above is a later run on the same computer with Foundation 1.7.7, and `results/author.json` has every single time of it.
 
 The model is [Su Laegildah](https://www.printables.com/model/57506-su-laegildah) by Ben Dansie, CC0. `bench.py` downloads it.

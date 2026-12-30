@@ -95,8 +95,7 @@
   "languages": {
     "foundation": {
       "name": "Foundation",
-      "version": "1.7.6",
-      "commit": "558052310ab98b53813c1b0f0bdb599ca9995760",
+      "version": "1.7.7",
       "source": "written for this repository",
       "show": [
         "foundationc",
