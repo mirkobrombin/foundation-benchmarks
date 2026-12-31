@@ -15,12 +15,17 @@ The versions in [Foundation](foundation/main.fn), [Rust](rust/main.rs) and [C](c
 
 ## What comes next
 
-The chart shows Foundation 1.7.8. [Pull request 24](https://github.com/mirkobrombin/foundation-lang/pull/24) tests for a number between two literals with one comparison, which this program does for every letter of a name. On the same computer, median of 15 in milliseconds:
+The chart shows Foundation 1.7.8. Two open pull requests change this program:
 
-| | 1.7.8 | with pull request 24 | Rust | C |
-|---|---:|---:|---:|---:|
-| short answers | 48.6 | 38.1 | 33.7 | 34.0 |
-| long answers | 72.4 | 62.4 | 58.0 | 58.3 |
+- [24](https://github.com/mirkobrombin/foundation-lang/pull/24) tests for a number between two literals with one comparison, which the program does for every letter of a name.
+- [28](https://github.com/mirkobrombin/foundation-lang/pull/28) drops more overflow and bounds tests that cannot fail. It gains only together with 24.
+
+On the same computer, median of 15 in milliseconds:
+
+| | 1.7.8 | with 24 | with 24 and 28 | Rust | C |
+|---|---:|---:|---:|---:|---:|
+| short answers | 48.6 | 38.1 | 36.4 | 33.7 | 34.0 |
+| long answers | 72.4 | 62.4 | 59.6 | 58.0 | 58.3 |
 
 ## Run it
 
