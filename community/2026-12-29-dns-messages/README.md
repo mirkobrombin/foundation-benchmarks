@@ -15,7 +15,7 @@ The versions in [Foundation](foundation/main.fn), [Rust](rust/main.rs) and [C](c
 
 ## What comes next
 
-The chart shows Foundation 1.7.8. Two open pull requests change this program:
+The chart shows Foundation 1.7.8. Two changes to the compiler, merged after 1.7.11, make this program faster:
 
 - [24](https://github.com/mirkobrombin/foundation-lang/pull/24) tests for a number between two literals with one comparison, which the program does for every letter of a name.
 - [28](https://github.com/mirkobrombin/foundation-lang/pull/28) drops more overflow and bounds tests that cannot fail. It gains only together with 24.
