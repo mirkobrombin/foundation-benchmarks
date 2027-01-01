@@ -22,7 +22,11 @@ The code and the raw times behind the speed comparisons I post about [Foundation
 ## Benchmarks from other people
 
 <!-- community -->
-Nothing here yet.
+| Date | Benchmark | Languages | Checked |
+|---|---|---|---|
+| 2026-12-29 | [Reading DNS messages](community/2026-12-29-dns-messages/) | Foundation, Rust, C | run by CI |
+
+[![Reading DNS messages](community/2026-12-29-dns-messages/results/chart-1.png)](community/2026-12-29-dns-messages/)
 <!-- end -->
 
 The **Checked** column of these tables says who has run the benchmark:

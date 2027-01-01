@@ -1,6 +1,7 @@
 # Reading DNS messages
 
 <!-- charts -->
+![Reading DNS messages, picture 1](results/chart-1.png)
 <!-- end -->
 
 A DNS server or a resolver reads thousands of small messages from other computers. It can trust none of them, so every length and every place in a message has to be tested. This compares how fast that goes.
